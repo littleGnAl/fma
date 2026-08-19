@@ -6,7 +6,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 DEMO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 
-FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
+DEFAULT_FLUTTER_ROOT="$WORKSPACE_ROOT/flutter"
+FLUTTER_ROOT="${FLUTTER_ROOT:-$DEFAULT_FLUTTER_ROOT}"
 FLUTTER_REVISION="ca65e673b81f382debd360b837c0359597995119"
 DART_REVISION="c3c8164fe3982662b1118c56911e739644bcdcfe"
 DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk"
@@ -39,6 +40,19 @@ for required_file in \
   "$DART_REVISION_FILE"; do
   [[ -f "$required_file" ]] || fail "required file not found: $required_file"
 done
+
+if [[ "$FLUTTER_ROOT" == "$DEFAULT_FLUTTER_ROOT" ]]; then
+  SOURCE_REVISION_FILE="$WORKSPACE_ROOT/.flutter-source-revision"
+  [[ -f "$SOURCE_REVISION_FILE" ]] || \
+    fail "revision marker not found: $SOURCE_REVISION_FILE"
+  [[ "$(<"$SOURCE_REVISION_FILE")" == "$FLUTTER_REVISION" ]] || \
+    fail "Flutter source revision marker does not match $FLUTTER_REVISION"
+else
+  flutter_git_revision="$(git -C "$FLUTTER_ROOT" rev-parse HEAD 2>/dev/null)" || \
+    fail "custom FLUTTER_ROOT must be a Git checkout at $FLUTTER_REVISION"
+  [[ "$flutter_git_revision" == "$FLUTTER_REVISION" ]] || \
+    fail "custom FLUTTER_ROOT is at $flutter_git_revision, expected $FLUTTER_REVISION"
+fi
 
 [[ "$(<"$ENGINE_STAMP")" == "$FLUTTER_REVISION" ]] || \
   fail "cached Engine revision does not match $FLUTTER_REVISION"

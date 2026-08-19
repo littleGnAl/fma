@@ -10,7 +10,8 @@ DDM_SIMULATOR_BINARY_SHA256="6bd16b1552b921ca73b7bb9e65b459ca3d17691b5eb00142c01
 DEFAULT_STORAGE_BASE_URL="https://storage.flutter-io.cn"
 DEFAULT_PUB_HOSTED_URL="https://pub.flutter-io.cn"
 
-FLUTTER_ROOT="${FLUTTER_ROOT:-$SCRIPT_DIR/flutter}"
+DEFAULT_FLUTTER_ROOT="$SCRIPT_DIR/flutter"
+FLUTTER_ROOT="${FLUTTER_ROOT:-$DEFAULT_FLUTTER_ROOT}"
 DDM_ARCHIVE="${DDM_ARCHIVE:-$SCRIPT_DIR/ios-ddm-artifacts.zip}"
 FLUTTER_STORAGE_BASE_URL="${FLUTTER_STORAGE_BASE_URL:-$DEFAULT_STORAGE_BASE_URL}"
 PUB_HOSTED_URL="${PUB_HOSTED_URL:-$DEFAULT_PUB_HOSTED_URL}"
@@ -36,7 +37,9 @@ Commands:
   flutter  Run this checkout's Flutter tool with the pinned engine revision.
 
 Environment overrides:
-  FLUTTER_ROOT             Flutter source directory (default: ./flutter)
+  FLUTTER_ROOT             Flutter source directory (default: ./flutter). A
+                           custom root must be a Git checkout at the pinned
+                           Flutter revision.
   DDM_ARCHIVE              DDM artifact path (default: ./ios-ddm-artifacts.zip)
   FLUTTER_STORAGE_BASE_URL Artifact mirror (default: https://storage.flutter-io.cn)
   PUB_HOSTED_URL            Pub package mirror (default: https://pub.flutter-io.cn)
@@ -57,9 +60,17 @@ fail() {
 verify_inputs() {
   [[ "$(uname -s)" == "Darwin" ]] || fail "iOS DDM validation requires macOS"
   [[ -x "$FLUTTER_BIN" ]] || fail "Flutter executable not found: $FLUTTER_BIN"
-  [[ -f "$REVISION_FILE" ]] || fail "revision marker not found: $REVISION_FILE"
-  [[ "$(<"$REVISION_FILE")" == "$FLUTTER_REVISION" ]] || \
-    fail "Flutter source revision marker does not match $FLUTTER_REVISION"
+  if [[ "$FLUTTER_ROOT" == "$DEFAULT_FLUTTER_ROOT" ]]; then
+    [[ -f "$REVISION_FILE" ]] || fail "revision marker not found: $REVISION_FILE"
+    [[ "$(<"$REVISION_FILE")" == "$FLUTTER_REVISION" ]] || \
+      fail "Flutter source revision marker does not match $FLUTTER_REVISION"
+  else
+    local flutter_git_revision
+    flutter_git_revision="$(git -C "$FLUTTER_ROOT" rev-parse HEAD 2>/dev/null)" || \
+      fail "custom FLUTTER_ROOT must be a Git checkout at $FLUTTER_REVISION"
+    [[ "$flutter_git_revision" == "$FLUTTER_REVISION" ]] || \
+      fail "custom FLUTTER_ROOT is at $flutter_git_revision, expected $FLUTTER_REVISION"
+  fi
   [[ -f "$FLUTTER_ROOT/DEPS" ]] || fail "Flutter DEPS file not found: $FLUTTER_ROOT/DEPS"
   grep -Fq "'dart_revision': '$DART_REVISION'" "$FLUTTER_ROOT/DEPS" || \
     fail "Flutter source does not pin Dart revision $DART_REVISION"
