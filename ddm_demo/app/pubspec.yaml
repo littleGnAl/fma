@@ -1,0 +1,24 @@
+name: ddm_app
+description: Flutter host for the Dart dynamic modules demo.
+publish_to: none
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  dynamic_modules: any
+  flutter:
+    sdk: flutter
+  host_api: any
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/ddm/

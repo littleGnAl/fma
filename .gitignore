@@ -1,0 +1,7 @@
+/flutter/
+/flutter-ca65e673.zip
+/ios-ddm-artifacts.zip
+/ddm_demo/.dart_tool/
+/ddm_demo/**/.dart_tool/
+/ddm_demo/build/
+/ddm_demo/app/assets/ddm/*.bytecode

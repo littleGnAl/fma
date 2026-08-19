@@ -1,0 +1,12 @@
+# The module entry point returns a `void Function(ModuleRegistry)`, so dynamic
+# modules need to refer to ModuleRegistry as a type.
+can-be-used-as-type:
+  - library: 'package:host_api/host_api.dart'
+    class: 'ModuleRegistry'
+
+# Dynamic modules use Dart core APIs and call back into the host registry.
+callable:
+  - library: 'dart:core'
+  - library: 'package:host_api/host_api.dart'
+    class: 'ModuleRegistry'
+    member: 'registerMessage'

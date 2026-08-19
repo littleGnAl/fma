@@ -1,0 +1,11 @@
+name: feature_math
+description: Math dynamic module used by the DDM demo.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  host_api: any

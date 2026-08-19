@@ -1,0 +1,12 @@
+name: ddm_demo_workspace
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+workspace:
+  - app
+  - packages/dynamic_modules
+  - packages/feature_hello
+  - packages/feature_math
+  - packages/host_api

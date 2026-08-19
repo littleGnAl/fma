@@ -1,0 +1,8 @@
+name: dynamic_modules
+description: Vendored Dart SDK dynamic modules loader API.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
