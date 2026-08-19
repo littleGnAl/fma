@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 FLUTTER_REVISION="ca65e673b81f382debd360b837c0359597995119"
+DART_REVISION="c3c8164fe3982662b1118c56911e739644bcdcfe"
 DDM_SHA256="75abd295f894f2d88e8eae745b7c1b7a9592f3ff5f6c1bd080ffa2c872db763c"
 DDM_SIMULATOR_BINARY_SHA256="6bd16b1552b921ca73b7bb9e65b459ca3d17691b5eb00142c01661ca93f27d92"
 DEFAULT_STORAGE_BASE_URL="https://storage.flutter-io.cn"
@@ -59,12 +60,28 @@ verify_inputs() {
   [[ -f "$REVISION_FILE" ]] || fail "revision marker not found: $REVISION_FILE"
   [[ "$(<"$REVISION_FILE")" == "$FLUTTER_REVISION" ]] || \
     fail "Flutter source revision marker does not match $FLUTTER_REVISION"
+  [[ -f "$FLUTTER_ROOT/DEPS" ]] || fail "Flutter DEPS file not found: $FLUTTER_ROOT/DEPS"
+  grep -Fq "'dart_revision': '$DART_REVISION'" "$FLUTTER_ROOT/DEPS" || \
+    fail "Flutter source does not pin Dart revision $DART_REVISION"
   [[ -f "$DDM_ARCHIVE" ]] || fail "DDM artifact not found: $DDM_ARCHIVE"
 
   local actual_sha256
   actual_sha256="$(shasum -a 256 "$DDM_ARCHIVE" | awk '{print $1}')"
   [[ "$actual_sha256" == "$DDM_SHA256" ]] || \
     fail "DDM artifact checksum mismatch: expected $DDM_SHA256, got $actual_sha256"
+}
+
+verify_cached_toolchain() {
+  local engine_stamp="$FLUTTER_ROOT/bin/cache/engine.stamp"
+  local dart_revision_file="$FLUTTER_ROOT/bin/cache/dart-sdk/revision"
+
+  [[ -f "$engine_stamp" ]] || fail "Flutter engine stamp not found: $engine_stamp"
+  [[ "$(<"$engine_stamp")" == "$FLUTTER_REVISION" ]] || \
+    fail "cached Engine revision does not match $FLUTTER_REVISION"
+  [[ -f "$dart_revision_file" ]] || \
+    fail "Dart SDK revision file not found: $dart_revision_file"
+  [[ "$(<"$dart_revision_file")" == "$DART_REVISION" ]] || \
+    fail "cached Dart SDK revision does not match $DART_REVISION"
 }
 
 show_status() {
@@ -107,6 +124,7 @@ apply_ddm() {
     FLUTTER_STORAGE_BASE_URL="$FLUTTER_STORAGE_BASE_URL" \
     PUB_HOSTED_URL="$PUB_HOSTED_URL" \
     "$FLUTTER_BIN" precache --ios
+  verify_cached_toolchain
 
   if [[ ! -d "$IOS_CACHE_BACKUP" ]]; then
     [[ -d "$IOS_CACHE" ]] || fail "normal iOS cache was not created: $IOS_CACHE"
@@ -161,6 +179,7 @@ restore_standard() {
 
 run_flutter() {
   verify_inputs
+  verify_cached_toolchain
   shift
   FLUTTER_PREBUILT_ENGINE_VERSION="$FLUTTER_REVISION" \
     FLUTTER_STORAGE_BASE_URL="$FLUTTER_STORAGE_BASE_URL" \

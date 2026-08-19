@@ -6,7 +6,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 DEMO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
+FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
 INTERFACE="$DEMO_ROOT/dynamic_interface.yaml"
+export FLUTTER_ROOT
 
 [[ -x "$FLUTTER_WRAPPER" ]] || {
   echo "error: Flutter DDM wrapper not found: $FLUTTER_WRAPPER" >&2
@@ -37,7 +39,7 @@ APP_BUNDLE="$DEMO_ROOT/app/build/ios/iphonesimulator/Runner.app"
   exit 1
 }
 
-ACTIVE_FLUTTER="$WORKSPACE_ROOT/flutter/bin/cache/artifacts/engine/ios/Flutter.xcframework/ios-arm64_x86_64-simulator/Flutter.framework/Flutter"
+ACTIVE_FLUTTER="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios/Flutter.xcframework/ios-arm64_x86_64-simulator/Flutter.framework/Flutter"
 BUNDLED_FLUTTER="$APP_BUNDLE/Frameworks/Flutter.framework/Flutter"
 BUNDLED_ASSET_DIR="$APP_BUNDLE/Frameworks/App.framework/flutter_assets/assets/ddm"
 

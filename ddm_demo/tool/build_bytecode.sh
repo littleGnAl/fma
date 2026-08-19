@@ -7,6 +7,8 @@ DEMO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
+FLUTTER_REVISION="ca65e673b81f382debd360b837c0359597995119"
+DART_REVISION="c3c8164fe3982662b1118c56911e739644bcdcfe"
 DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk"
 AOT_RUNTIME="$DART_SDK/bin/dartaotruntime"
 GEN_KERNEL="$DART_SDK/bin/snapshots/gen_kernel_aot.dart.snapshot"
@@ -14,6 +16,8 @@ DART2BYTECODE="$DART_SDK/bin/snapshots/dart2bytecode.dart.snapshot"
 PLATFORM="$FLUTTER_ROOT/bin/cache/artifacts/engine/common/flutter_patched_sdk/platform_strong.dill"
 PACKAGES="$DEMO_ROOT/.dart_tool/package_config.json"
 INTERFACE="$DEMO_ROOT/dynamic_interface.yaml"
+ENGINE_STAMP="$FLUTTER_ROOT/bin/cache/engine.stamp"
+DART_REVISION_FILE="$DART_SDK/revision"
 BUILD_DIR="$DEMO_ROOT/build/ddm"
 ASSET_DIR="$DEMO_ROOT/app/assets/ddm"
 HOST_DILL="$BUILD_DIR/host_no_aot.dill"
@@ -29,9 +33,19 @@ for required_file in \
   "$DART2BYTECODE" \
   "$PLATFORM" \
   "$PACKAGES" \
-  "$INTERFACE"; do
+  "$INTERFACE" \
+  "$FLUTTER_ROOT/DEPS" \
+  "$ENGINE_STAMP" \
+  "$DART_REVISION_FILE"; do
   [[ -f "$required_file" ]] || fail "required file not found: $required_file"
 done
+
+[[ "$(<"$ENGINE_STAMP")" == "$FLUTTER_REVISION" ]] || \
+  fail "cached Engine revision does not match $FLUTTER_REVISION"
+[[ "$(<"$DART_REVISION_FILE")" == "$DART_REVISION" ]] || \
+  fail "cached Dart SDK revision does not match $DART_REVISION"
+grep -Fq "'dart_revision': '$DART_REVISION'" "$FLUTTER_ROOT/DEPS" || \
+  fail "Flutter source does not pin Dart revision $DART_REVISION"
 
 mkdir -p "$BUILD_DIR" "$ASSET_DIR"
 
