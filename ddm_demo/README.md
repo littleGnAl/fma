@@ -48,6 +48,26 @@ SIMULATOR_ID=<simulator-udid> \
 The build script verifies that both bytecode files were bundled unchanged and
 that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
 
+## Compiler target and Flutter Tool forwarding
+
+The standalone Dart SDK example uses `--target vm` together with
+`vm_platform.dill`. This demo is a Flutter host instead: Flutter Tool compiles
+the app with its `flutter` target and a Flutter-patched platform dill. The host
+kernel and both bytecode modules therefore use `--target flutter` and the same
+`flutter_patched_sdk/platform_strong.dill`, so their compiler model matches the
+actual iOS app build.
+
+Flutter Tool does not provide a dedicated bytecode-module build target. It does,
+however, forward front-end arguments. The simulator script passes
+`--dynamic-interface` into the normal host build with:
+
+```text
+--extra-front-end-options=--dynamic-interface=<path>
+```
+
+The bytecode modules themselves are produced separately by
+`tool/build_bytecode.sh` with the pinned `dart2bytecode` snapshot.
+
 The Flutter source was downloaded as a GitHub archive, so its locally created
 Git history reports `0.0.0-unknown`. The template `flutter_test` dependency was
 removed because it applies a minimum Flutter version check; this does not
