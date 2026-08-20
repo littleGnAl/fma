@@ -8,9 +8,6 @@ WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 APP_ROOT="$DEMO_ROOT/app"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
-INTERFACE="$DEMO_ROOT/dynamic_interface.yaml"
-NO_ICONS_INTERFACE="$DEMO_ROOT/dynamic_interface_material_no_icons.yaml"
-NARROW_INTERFACE="$DEMO_ROOT/dynamic_interface_narrow.yaml"
 ASSET_DIR="$APP_ROOT/assets/ddm"
 BUILD_APP="$APP_ROOT/build/ios/iphoneos/Runner.app"
 OUTPUT_ROOT="$DEMO_ROOT/build/size_comparison"
@@ -18,23 +15,47 @@ RELEASE_CACHE="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release"
 RELEASE_CACHE_BACKUP="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release.standard"
 STATIC_OUTPUT="$OUTPUT_ROOT/static_standard"
 CONTROL_OUTPUT="$OUTPUT_ROOT/ddm_control"
-DYNAMIC_OUTPUT="$OUTPUT_ROOT/ddm_dynamic"
-NO_ICONS_OUTPUT="$OUTPUT_ROOT/ddm_no_icons"
-NARROW_OUTPUT="$OUTPUT_ROOT/ddm_narrow"
+FUNCTIONAL_VARIANT_NAMES=()
+FUNCTIONAL_VARIANT_LABELS=()
+FUNCTIONAL_VARIANT_INTERFACES=()
+FUNCTIONAL_VARIANT_COMPILES_BYTECODE=()
 VARIANT_NAMES=(
   static_standard
   ddm_control
-  ddm_dynamic
-  ddm_no_icons
-  ddm_narrow
 )
 VARIANT_OUTPUTS=(
   "$STATIC_OUTPUT"
   "$CONTROL_OUTPUT"
-  "$DYNAMIC_OUTPUT"
-  "$NO_ICONS_OUTPUT"
-  "$NARROW_OUTPUT"
 )
+
+register_functional_variant() {
+  local variant_name="$1"
+  local label="$2"
+  local interface="$3"
+  local compiles_bytecode="$4"
+
+  FUNCTIONAL_VARIANT_NAMES+=("$variant_name")
+  FUNCTIONAL_VARIANT_LABELS+=("$label")
+  FUNCTIONAL_VARIANT_INTERFACES+=("$interface")
+  FUNCTIONAL_VARIANT_COMPILES_BYTECODE+=("$compiles_bytecode")
+  VARIANT_NAMES+=("$variant_name")
+  VARIANT_OUTPUTS+=("$OUTPUT_ROOT/$variant_name")
+}
+
+register_functional_variant \
+  ddm_dynamic "whole Material" "$DEMO_ROOT/dynamic_interface.yaml" false
+register_functional_variant \
+  ddm_no_icons \
+  "Material without Icons" \
+  "$DEMO_ROOT/dynamic_interface_material_no_icons.yaml" \
+  true
+register_functional_variant \
+  ddm_used_types \
+  "used Material types" \
+  "$DEMO_ROOT/dynamic_interface_material_used_types.yaml" \
+  true
+register_functional_variant \
+  ddm_narrow "narrow Material" "$DEMO_ROOT/dynamic_interface_narrow.yaml" true
 export FLUTTER_ROOT
 
 fail() {
@@ -44,10 +65,12 @@ fail() {
 
 [[ "$(uname -s)" == "Darwin" ]] || fail "iOS Release comparison requires macOS"
 [[ -x "$FLUTTER_WRAPPER" ]] || fail "Flutter DDM wrapper not found: $FLUTTER_WRAPPER"
-[[ -f "$INTERFACE" ]] || fail "dynamic interface not found: $INTERFACE"
-[[ -f "$NO_ICONS_INTERFACE" ]] || \
-  fail "Material-without-Icons interface not found: $NO_ICONS_INTERFACE"
-[[ -f "$NARROW_INTERFACE" ]] || fail "narrow dynamic interface not found: $NARROW_INTERFACE"
+for ((variant_index = 0; variant_index < ${#FUNCTIONAL_VARIANT_NAMES[@]}; variant_index += 1)); do
+  variant_name="${FUNCTIONAL_VARIANT_NAMES[$variant_index]}"
+  interface="${FUNCTIONAL_VARIANT_INTERFACES[$variant_index]}"
+  [[ -f "$interface" ]] || \
+    fail "dynamic interface for $variant_name not found: $interface"
+done
 
 shopt -s nullglob
 hidden_asset_dir="$(mktemp -d "${TMPDIR:-/tmp}/flutter-ddm-bytecode.XXXXXX")"
@@ -201,12 +224,13 @@ copy_build "$CONTROL_OUTPUT"
 verify_bundled_engine "$CONTROL_OUTPUT/Runner.app"
 verify_bytecode_assets "$CONTROL_OUTPUT/Runner.app"
 
-build_functional_ddm_variant \
-  "whole Material" "$INTERFACE" "$DYNAMIC_OUTPUT" false
-build_functional_ddm_variant \
-  "Material without Icons" "$NO_ICONS_INTERFACE" "$NO_ICONS_OUTPUT" true
-build_functional_ddm_variant \
-  "narrow Material" "$NARROW_INTERFACE" "$NARROW_OUTPUT" true
+for ((variant_index = 0; variant_index < ${#FUNCTIONAL_VARIANT_NAMES[@]}; variant_index += 1)); do
+  build_functional_ddm_variant \
+    "${FUNCTIONAL_VARIANT_LABELS[$variant_index]}" \
+    "${FUNCTIONAL_VARIANT_INTERFACES[$variant_index]}" \
+    "$OUTPUT_ROOT/${FUNCTIONAL_VARIANT_NAMES[$variant_index]}" \
+    "${FUNCTIONAL_VARIANT_COMPILES_BYTECODE[$variant_index]}"
+done
 
 package_ipa() {
   local variant_dir="$1"
@@ -275,6 +299,12 @@ human_bytes() {
   }'
 }
 
+human_metric() {
+  local variant="$1"
+  local metric="$2"
+  human_bytes "$(metric_value "$variant" "$metric")"
+}
+
 signed_delta() {
   local baseline="$1"
   local candidate="$2"
@@ -322,6 +352,7 @@ cat >"$OUTPUT_ROOT/report.md" <<EOF
 - DDM control: DDM Engine and bytecode, but no dynamic interface; size attribution only.
 - DDM dynamic: DDM Engine, dynamic interface, and bytecode; the functional DDM package.
 - DDM no Icons: the complete Material export surface except \`Icons\`, without a class allowlist.
+- DDM used types: a library-level interface through a facade that only \`show\`s used Material types.
 - DDM narrow: same functional DDM app with only the Material classes it uses exposed.
 
 | Metric | Static baseline | DDM dynamic | Difference |
@@ -358,6 +389,20 @@ The no-Icons variant uses an \`export 'package:flutter/material.dart' hide Icons
 facade, so future public Material exports remain available without manually
 enumerating classes. It excludes only the \`Icons\` class from the dynamic host
 contract.
+
+## Material facade showing only used types
+
+| Metric | Material except Icons | Show used types | Exact narrow members |
+|---|---:|---:|---:|
+| Runner.app logical files | $(human_bytes "$no_icons_app") | $(human_metric ddm_used_types app_logical_bytes) | $(human_bytes "$narrow_app") |
+| Unsigned compressed IPA | $(human_bytes "$no_icons_ipa") | $(human_metric ddm_used_types ipa_compressed_bytes) | $(human_bytes "$narrow_ipa") |
+| App AOT snapshot | $(human_bytes "$no_icons_aot") | $(human_metric ddm_used_types app_aot_bytes) | $(human_bytes "$narrow_aot") |
+| Flutter assets | $(human_bytes "$no_icons_assets") | $(human_metric ddm_used_types flutter_assets_bytes) | $(human_bytes "$narrow_assets") |
+| Dynamic bytecode | $(human_bytes "$no_icons_bytecode") | $(human_metric ddm_used_types bytecode_bytes) | $(human_bytes "$narrow_bytecode") |
+
+The used-type facade keeps the YAML at library granularity but replaces
+\`hide Icons\` with a Dart \`show\` list. It avoids YAML member entries, while
+still retaining every public member of each shown class.
 
 ## Narrow-interface optimization
 

@@ -17,6 +17,8 @@ tree.
 - `dynamic_interface.yaml`: APIs retained and exposed by the host.
 - `dynamic_interface_material_no_icons.yaml`: complete Material exports through
   a facade that hides `Icons`.
+- `dynamic_interface_material_used_types.yaml`: a library-level interface
+  through a facade that only shows the Material types used by the module.
 - `dynamic_interface_narrow.yaml`: only the Material classes and members used
   by the current Widget module.
 - `tool/build_bytecode.sh`: host kernel and module bytecode compiler.
@@ -122,7 +124,7 @@ curl -L \
 ./ddm_demo/tool/compare_release_size.sh
 ```
 
-The script builds five unsigned arm64 Release apps:
+The script builds six unsigned arm64 Release apps:
 
 1. A standard Engine app with all three features linked statically and no
    bytecode assets.
@@ -131,15 +133,18 @@ The script builds five unsigned arm64 Release apps:
 3. The functional DDM app with the DDM Engine, bytecode, and dynamic interface.
 4. The functional DDM app with every Material export except `Icons`, without a
    class/member allowlist.
-5. The same functional DDM app with the narrow class/member interface.
+5. A library-level DDM interface through a facade that only `show`s the Material
+   types used by `feature_widget`, exposing all members of those types.
+6. The same functional DDM app with the narrow class/member interface.
 
 The control and functional builds keep the Engine, host source, loader, and
 bytecode constant. Their difference isolates code and assets retained by the
 dynamic interface. The script restores the original Release Engine cache on
 exit and writes raw byte counts plus a Markdown report under
 `build/size_comparison`. The broad-versus-no-Icons comparison isolates the
-cost of retaining `Icons`, while broad-versus-narrow shows the remaining
-framework tree-shaking available with a precise allowlist. The
+cost of retaining `Icons`; the used-type facade measures a class-level
+allowlist expressed as a Dart export; and broad-versus-narrow shows the
+remaining framework tree-shaking available with a precise member allowlist. The
 checked-in result from this revision is in
 [`release_size_comparison.md`](release_size_comparison.md).
 
@@ -159,6 +164,14 @@ the icon constant catalog, use:
 
 ```bash
 DYNAMIC_INTERFACE="$PWD/ddm_demo/dynamic_interface_material_no_icons.yaml" \
+  ./ddm_demo/tool/build_ios_simulator.sh
+```
+
+To expose only the currently used Material types while keeping the YAML at
+library granularity, use:
+
+```bash
+DYNAMIC_INTERFACE="$PWD/ddm_demo/dynamic_interface_material_used_types.yaml" \
   ./ddm_demo/tool/build_ios_simulator.sh
 ```
 

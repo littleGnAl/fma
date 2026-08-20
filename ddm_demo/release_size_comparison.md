@@ -40,6 +40,33 @@ framework code remains because every other Material export is still part of the
 dynamic host contract. The no-Icons app is therefore still 15.83 MiB larger
 than the narrow-interface app.
 
+## Material facade showing only used types
+
+`material_used_types.dart` uses a Dart `show` list containing the 19 Material
+types currently referenced by `feature_widget`. The YAML still exposes one
+library item in each section, so it has no class/member enumeration. Unlike the
+precise narrow YAML, however, every public member of each shown class is part of
+the dynamic interface.
+
+| Metric | Material except Icons | Show used types | Exact narrow members |
+|---|---:|---:|---:|
+| Runner.app logical files | 32.37 MiB | 16.71 MiB | 16.53 MiB |
+| Unsigned compressed IPA | 11.98 MiB | 6.99 MiB | 6.93 MiB |
+| App AOT snapshot | 21.94 MiB | 6.28 MiB | 6.11 MiB |
+| Flutter assets | 123.73 KiB | 117.48 KiB | 117.48 KiB |
+| Dynamic bytecode | 6.98 KiB | 6.98 KiB | 6.98 KiB |
+
+Compared with the complete Material-minus-Icons facade, showing only used
+types reduces the app by 15.66 MiB (-48.4%), the compressed IPA by 4.99 MiB
+(-41.6%), and AOT by 15.65 MiB (-71.4%). Compared with the exact member-level
+narrow interface, the show-list facade costs only 0.17 MiB app/AOT and 0.06 MiB
+compressed IPA. Both have the same 1,380-byte Material icon font and the same
+7,144-byte module set.
+
+This suggests that constraining the exported class set recovers nearly all of
+the available tree-shaking for this module. Restricting individual members of
+those selected classes provides a smaller additional saving.
+
 ## Narrow Material interface
 
 The narrow interface exposes only the Flutter types, constructors, fields, and
