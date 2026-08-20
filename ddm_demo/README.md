@@ -58,18 +58,19 @@ that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
 annotated entry point returns a `DynamicHelloWidget` instance. The host accepts
 the returned value as a `Widget` and inserts it into its existing Widget tree.
 
-The dynamic interface explicitly exposes only the required Flutter framework
-surface:
+The dynamic interface exposes the complete public `package:flutter/material.dart`
+surface as callable and usable as types. Since `material.dart` also exports
+`widgets.dart`, separate callable/type entries for `Text`, `Widget`,
+`BuildContext`, and `StatelessWidget` are unnecessary.
 
-- `StatelessWidget` is callable and extendable.
+- The complete Material library is callable and can be used as types.
+- `StatelessWidget` is additionally extendable.
 - `StatelessWidget.build` can be overridden.
-- `BuildContext` and `Widget` can be used as types.
-- `Text` is callable from the module.
 
-Adding more framework widgets or APIs requires adding their defining library,
-class, and members to `dynamic_interface.yaml`. Exposing an entire Flutter
-library is possible but creates a much broader host contract and retains more
-code in the host build.
+This is intentionally a broad host contract: it retains substantially more
+Flutter framework code than exposing individual classes and members. APIs that
+are not exported by `material.dart` still require their own dynamic-interface
+entries.
 
 ## Compiler target and Flutter Tool forwarding
 

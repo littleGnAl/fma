@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 @pragma('dyn-module:entry-point')
 Object? dynamicModuleEntrypoint() => DynamicHelloWidget();
@@ -7,6 +7,19 @@ Object? dynamicModuleEntrypoint() => DynamicHelloWidget();
 class DynamicHelloWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return const Text('Hello from a dynamically loaded Flutter Widget.');
+    return Card(
+      color: Colors.deepPurple.shade50,
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.extension, color: Colors.deepPurple),
+            SizedBox(height: 8),
+            Text('This Material Card was defined in dynamic bytecode.'),
+          ],
+        ),
+      ),
+    );
   }
 }
