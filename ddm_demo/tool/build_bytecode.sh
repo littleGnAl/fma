@@ -21,7 +21,22 @@ ENGINE_STAMP="$FLUTTER_ROOT/bin/cache/engine.stamp"
 DART_REVISION_FILE="$DART_SDK/revision"
 BUILD_DIR="$DEMO_ROOT/build/ddm"
 ASSET_DIR="$DEMO_ROOT/app/assets/ddm"
-HOST_DILL="$BUILD_DIR/host_no_aot.dill"
+BUILD_MODE="${1:-debug}"
+
+case "$BUILD_MODE" in
+  debug)
+    DART_VM_PRODUCT=false
+    ;;
+  release)
+    DART_VM_PRODUCT=true
+    ;;
+  *)
+    echo "Usage: $0 [debug|release]" >&2
+    exit 1
+    ;;
+esac
+
+HOST_DILL="$BUILD_DIR/host_no_aot_$BUILD_MODE.dill"
 
 fail() {
   echo "error: $*" >&2
@@ -69,7 +84,7 @@ echo "Compiling DDM-aware Flutter host kernel..."
   --platform "$PLATFORM" \
   --packages "$PACKAGES" \
   -Ddart.vm.profile=false \
-  -Ddart.vm.product=false \
+  -Ddart.vm.product="$DART_VM_PRODUCT" \
   --no-aot \
   --no-embed-sources \
   --dynamic-interface "$INTERFACE" \
@@ -89,7 +104,7 @@ compile_module() {
     --platform "$PLATFORM" \
     --packages "$PACKAGES" \
     -Ddart.vm.profile=false \
-    -Ddart.vm.product=false \
+    -Ddart.vm.product="$DART_VM_PRODUCT" \
     --import-dill "$HOST_DILL" \
     --validate "$INTERFACE" \
     --bytecode-options=source-positions \

@@ -17,6 +17,7 @@ tree.
 - `dynamic_interface.yaml`: APIs retained and exposed by the host.
 - `tool/build_bytecode.sh`: host kernel and module bytecode compiler.
 - `tool/build_ios_simulator.sh`: complete simulator build.
+- `tool/compare_release_size.sh`: static-versus-DDM iOS Release size experiment.
 
 ## Build
 
@@ -103,6 +104,33 @@ however, forward front-end arguments. The simulator script passes
 
 The bytecode modules themselves are produced separately by
 `tool/build_bytecode.sh` with the pinned `dart2bytecode` snapshot.
+
+## iOS Release size comparison
+
+Download the matching Release DDM artifact, then run the comparison:
+
+```bash
+curl -L \
+  -o ios-release-ddm-artifacts.zip \
+  https://storage.googleapis.com/flutter_infra_release/flutter/ca65e673b81f382debd360b837c0359597995119/ios-release-ddm/artifacts.zip
+
+./ddm_demo/tool/compare_release_size.sh
+```
+
+The script builds three unsigned arm64 Release apps:
+
+1. A standard Engine app with all three features linked statically and no
+   bytecode assets.
+2. A size-only DDM control with the DDM Engine and bytecode but no dynamic
+   interface.
+3. The functional DDM app with the DDM Engine, bytecode, and dynamic interface.
+
+The control and functional builds keep the Engine, host source, loader, and
+bytecode constant. Their difference isolates code and assets retained by the
+dynamic interface. The script restores the original Release Engine cache on
+exit and writes raw byte counts plus a Markdown report under
+`build/size_comparison`. The checked-in result from this revision is in
+[`release_size_comparison.md`](release_size_comparison.md).
 
 The Flutter source was downloaded as a GitHub archive, so its locally created
 Git history reports `0.0.0-unknown`. The template `flutter_test` dependency was

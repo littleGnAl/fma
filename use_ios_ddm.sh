@@ -7,12 +7,15 @@ FLUTTER_REVISION="ca65e673b81f382debd360b837c0359597995119"
 DART_REVISION="c3c8164fe3982662b1118c56911e739644bcdcfe"
 DDM_SHA256="75abd295f894f2d88e8eae745b7c1b7a9592f3ff5f6c1bd080ffa2c872db763c"
 DDM_SIMULATOR_BINARY_SHA256="6bd16b1552b921ca73b7bb9e65b459ca3d17691b5eb00142c01661ca93f27d92"
+DDM_RELEASE_SHA256="6441c7492d37ca62617cb8a869ac93b22101a1156531ee7ee23375de062887f9"
+DDM_RELEASE_DEVICE_BINARY_SHA256="75b6c922cc5d0df9cb331d5bd65b02eb1bb3532972d138f4b6f2d7827d282dcf"
 DEFAULT_STORAGE_BASE_URL="https://storage.flutter-io.cn"
 DEFAULT_PUB_HOSTED_URL="https://pub.flutter-io.cn"
 
 DEFAULT_FLUTTER_ROOT="$SCRIPT_DIR/flutter"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$DEFAULT_FLUTTER_ROOT}"
 DDM_ARCHIVE="${DDM_ARCHIVE:-$SCRIPT_DIR/ios-ddm-artifacts.zip}"
+DDM_RELEASE_ARCHIVE="${DDM_RELEASE_ARCHIVE:-$SCRIPT_DIR/ios-release-ddm-artifacts.zip}"
 FLUTTER_STORAGE_BASE_URL="${FLUTTER_STORAGE_BASE_URL:-$DEFAULT_STORAGE_BASE_URL}"
 PUB_HOSTED_URL="${PUB_HOSTED_URL:-$DEFAULT_PUB_HOSTED_URL}"
 REVISION_FILE="$SCRIPT_DIR/.flutter-source-revision"
@@ -20,20 +23,32 @@ FLUTTER_BIN="$FLUTTER_ROOT/bin/flutter"
 IOS_CACHE="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios"
 IOS_CACHE_BACKUP="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios.standard"
 DDM_MARKER="$IOS_CACHE/.ddm-revision"
+IOS_RELEASE_CACHE="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release"
+IOS_RELEASE_CACHE_BACKUP="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release.standard"
+DDM_RELEASE_MARKER="$IOS_RELEASE_CACHE/.ddm-revision"
 
 usage() {
   cat <<'EOF'
 Usage:
   ./use_ios_ddm.sh apply
+  ./use_ios_ddm.sh apply-release
   ./use_ios_ddm.sh restore
+  ./use_ios_ddm.sh restore-release
   ./use_ios_ddm.sh status
+  ./use_ios_ddm.sh is-release-ddm
   ./use_ios_ddm.sh flutter <flutter arguments...>
 
 Commands:
   apply    Download the normal iOS cache for the pinned revision, back it up,
            and replace the Debug iOS engine with the DDM artifact.
+  apply-release
+           Back up and replace the iOS Release engine with the DDM artifact.
   restore  Restore the normal Debug iOS engine cache.
+  restore-release
+           Restore the normal iOS Release engine cache.
   status   Show the active cache and architectures in Flutter.xcframework.
+  is-release-ddm
+           Exit successfully only when the pinned Release DDM engine is active.
   flutter  Run this checkout's Flutter tool with the pinned engine revision.
 
 Environment overrides:
@@ -41,15 +56,29 @@ Environment overrides:
                            custom root must be a Git checkout at the pinned
                            Flutter revision.
   DDM_ARCHIVE              DDM artifact path (default: ./ios-ddm-artifacts.zip)
+  DDM_RELEASE_ARCHIVE      Release DDM artifact path
+                           (default: ./ios-release-ddm-artifacts.zip)
   FLUTTER_STORAGE_BASE_URL Artifact mirror (default: https://storage.flutter-io.cn)
   PUB_HOSTED_URL            Pub package mirror (default: https://pub.flutter-io.cn)
 
 Examples:
   ./use_ios_ddm.sh apply
+  ./use_ios_ddm.sh apply-release
   ./use_ios_ddm.sh flutter devices
   ./use_ios_ddm.sh flutter run --debug -d <simulator-id>
   ./use_ios_ddm.sh restore
 EOF
+}
+
+verify_release_inputs() {
+  verify_common_inputs
+  [[ -f "$DDM_RELEASE_ARCHIVE" ]] || \
+    fail "Release DDM artifact not found: $DDM_RELEASE_ARCHIVE"
+
+  local actual_sha256
+  actual_sha256="$(shasum -a 256 "$DDM_RELEASE_ARCHIVE" | awk '{print $1}')"
+  [[ "$actual_sha256" == "$DDM_RELEASE_SHA256" ]] || \
+    fail "Release DDM artifact checksum mismatch: expected $DDM_RELEASE_SHA256, got $actual_sha256"
 }
 
 fail() {
@@ -57,7 +86,7 @@ fail() {
   exit 1
 }
 
-verify_inputs() {
+verify_common_inputs() {
   [[ "$(uname -s)" == "Darwin" ]] || fail "iOS DDM validation requires macOS"
   [[ -x "$FLUTTER_BIN" ]] || fail "Flutter executable not found: $FLUTTER_BIN"
   if [[ "$FLUTTER_ROOT" == "$DEFAULT_FLUTTER_ROOT" ]]; then
@@ -74,6 +103,10 @@ verify_inputs() {
   [[ -f "$FLUTTER_ROOT/DEPS" ]] || fail "Flutter DEPS file not found: $FLUTTER_ROOT/DEPS"
   grep -Fq "'dart_revision': '$DART_REVISION'" "$FLUTTER_ROOT/DEPS" || \
     fail "Flutter source does not pin Dart revision $DART_REVISION"
+}
+
+verify_debug_inputs() {
+  verify_common_inputs
   [[ -f "$DDM_ARCHIVE" ]] || fail "DDM artifact not found: $DDM_ARCHIVE"
 
   local actual_sha256
@@ -99,11 +132,11 @@ show_status() {
   local simulator_binary="$IOS_CACHE/Flutter.xcframework/ios-arm64_x86_64-simulator/Flutter.framework/Flutter"
   local device_binary="$IOS_CACHE/Flutter.xcframework/ios-arm64/Flutter.framework/Flutter"
   local simulator_sha256=""
+  local release_device_binary="$IOS_RELEASE_CACHE/Flutter.xcframework/ios-arm64/Flutter.framework/Flutter"
 
   if [[ -f "$simulator_binary" ]]; then
     simulator_sha256="$(shasum -a 256 "$simulator_binary" | awk '{print $1}')"
   fi
-
   if [[ -f "$DDM_MARKER" ]] && \
       [[ "$(<"$DDM_MARKER")" == "$FLUTTER_REVISION" ]] && \
       [[ "$simulator_sha256" == "$DDM_SIMULATOR_BINARY_SHA256" ]]; then
@@ -125,10 +158,36 @@ show_status() {
   if [[ -d "$IOS_CACHE_BACKUP" ]]; then
     echo "Standard cache backup: $IOS_CACHE_BACKUP"
   fi
+
+  if release_ddm_is_active; then
+    echo "Active iOS Release engine: DDM ($FLUTTER_REVISION)"
+  elif [[ -f "$DDM_RELEASE_MARKER" ]]; then
+    echo "Active iOS Release engine: marker is stale or binary does not match DDM"
+  elif [[ -d "$IOS_RELEASE_CACHE" ]]; then
+    echo "Active iOS Release engine: standard or unknown"
+  else
+    echo "Active iOS Release engine: cache is missing"
+  fi
+
+  if [[ -f "$release_device_binary" ]]; then
+    echo "Release device architectures: $(lipo -archs "$release_device_binary")"
+  fi
+  if [[ -d "$IOS_RELEASE_CACHE_BACKUP" ]]; then
+    echo "Standard Release cache backup: $IOS_RELEASE_CACHE_BACKUP"
+  fi
+}
+
+release_ddm_is_active() {
+  local release_device_binary="$IOS_RELEASE_CACHE/Flutter.xcframework/ios-arm64/Flutter.framework/Flutter"
+  [[ -f "$DDM_RELEASE_MARKER" ]] && \
+    [[ "$(<"$DDM_RELEASE_MARKER")" == "$FLUTTER_REVISION" ]] && \
+    [[ -f "$release_device_binary" ]] && \
+    [[ "$(shasum -a 256 "$release_device_binary" | awk '{print $1}')" == \
+      "$DDM_RELEASE_DEVICE_BINARY_SHA256" ]]
 }
 
 apply_ddm() {
-  verify_inputs
+  verify_debug_inputs
 
   echo "Preparing Flutter cache for $FLUTTER_REVISION..."
   FLUTTER_PREBUILT_ENGINE_VERSION="$FLUTTER_REVISION" \
@@ -174,22 +233,89 @@ apply_ddm() {
   show_status
 }
 
-restore_standard() {
-  [[ -d "$IOS_CACHE_BACKUP" ]] || fail "standard iOS cache backup not found: $IOS_CACHE_BACKUP"
+apply_release_ddm() {
+  verify_release_inputs
 
-  if [[ -d "$IOS_CACHE" ]]; then
-    [[ -f "$DDM_MARKER" ]] || \
-      fail "current iOS cache is not marked as DDM; refusing to remove it"
-    rm -rf "$IOS_CACHE"
+  if release_ddm_is_active; then
+    echo "DDM iOS Release engine is already installed."
+    show_status
+    return
   fi
 
-  mv "$IOS_CACHE_BACKUP" "$IOS_CACHE"
-  echo "Standard iOS Debug engine restored."
+  echo "Preparing Flutter Release cache for $FLUTTER_REVISION..."
+  FLUTTER_PREBUILT_ENGINE_VERSION="$FLUTTER_REVISION" \
+    FLUTTER_STORAGE_BASE_URL="$FLUTTER_STORAGE_BASE_URL" \
+    PUB_HOSTED_URL="$PUB_HOSTED_URL" \
+    "$FLUTTER_BIN" precache --ios
+  verify_cached_toolchain
+
+  [[ ! -d "$IOS_RELEASE_CACHE_BACKUP" ]] || \
+    fail "Release backup already exists but the active cache is not a valid DDM artifact"
+  [[ -d "$IOS_RELEASE_CACHE" ]] || \
+    fail "normal iOS Release cache was not created: $IOS_RELEASE_CACHE"
+  [[ -f "$IOS_RELEASE_CACHE/LICENSE" ]] || \
+    fail "normal iOS Release cache does not contain LICENSE"
+
+  local extract_dir
+  extract_dir="$(mktemp -d "${TMPDIR:-/tmp}/flutter-ios-release-ddm.XXXXXX")"
+  trap '
+    rm -rf "$extract_dir"
+    if [[ ! -d "$IOS_RELEASE_CACHE" ]] && [[ -d "$IOS_RELEASE_CACHE_BACKUP" ]]; then
+      mv "$IOS_RELEASE_CACHE_BACKUP" "$IOS_RELEASE_CACHE"
+    fi
+  ' EXIT
+
+  ditto -x -k "$DDM_RELEASE_ARCHIVE" "$extract_dir"
+  [[ -f "$extract_dir/Flutter.xcframework/Info.plist" ]] || \
+    fail "Release DDM archive does not contain Flutter.xcframework"
+  [[ -f "$extract_dir/gen_snapshot_arm64" ]] || \
+    fail "Release DDM archive does not contain gen_snapshot_arm64"
+  cp "$IOS_RELEASE_CACHE/LICENSE" "$extract_dir/LICENSE"
+
+  mv "$IOS_RELEASE_CACHE" "$IOS_RELEASE_CACHE_BACKUP"
+  mv "$extract_dir" "$IOS_RELEASE_CACHE"
+  trap - EXIT
+
+  chmod +x "$IOS_RELEASE_CACHE/gen_snapshot_arm64"
+  printf '%s\n' "$FLUTTER_REVISION" >"$DDM_RELEASE_MARKER"
+
+  echo "DDM iOS Release engine installed."
   show_status
 }
 
+restore_standard_cache() {
+  local cache="$1"
+  local backup="$2"
+  local marker="$3"
+  local build_mode="$4"
+
+  [[ -d "$backup" ]] || fail "standard iOS $build_mode cache backup not found: $backup"
+
+  if [[ -d "$cache" ]]; then
+    [[ -f "$marker" ]] || \
+      fail "current iOS $build_mode cache is not marked as DDM; refusing to remove it"
+    rm -rf "$cache"
+  fi
+
+  mv "$backup" "$cache"
+  echo "Standard iOS $build_mode engine restored."
+  show_status
+}
+
+restore_standard() {
+  restore_standard_cache "$IOS_CACHE" "$IOS_CACHE_BACKUP" "$DDM_MARKER" Debug
+}
+
+restore_standard_release() {
+  restore_standard_cache \
+    "$IOS_RELEASE_CACHE" \
+    "$IOS_RELEASE_CACHE_BACKUP" \
+    "$DDM_RELEASE_MARKER" \
+    Release
+}
+
 run_flutter() {
-  verify_inputs
+  verify_common_inputs
   verify_cached_toolchain
   shift
   FLUTTER_PREBUILT_ENGINE_VERSION="$FLUTTER_REVISION" \
@@ -203,11 +329,20 @@ case "$command" in
   apply)
     apply_ddm
     ;;
+  apply-release)
+    apply_release_ddm
+    ;;
   restore)
     restore_standard
     ;;
+  restore-release)
+    restore_standard_release
+    ;;
   status)
     show_status
+    ;;
+  is-release-ddm)
+    release_ddm_is_active
     ;;
   flutter)
     run_flutter "$@"
