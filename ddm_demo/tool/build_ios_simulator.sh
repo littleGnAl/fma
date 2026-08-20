@@ -7,7 +7,7 @@ DEMO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
-INTERFACE="$DEMO_ROOT/dynamic_interface.yaml"
+INTERFACE="${DYNAMIC_INTERFACE:-$DEMO_ROOT/dynamic_interface.yaml}"
 export FLUTTER_ROOT
 
 [[ -x "$FLUTTER_WRAPPER" ]] || {

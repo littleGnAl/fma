@@ -9,6 +9,7 @@ APP_ROOT="$DEMO_ROOT/app"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
 INTERFACE="$DEMO_ROOT/dynamic_interface.yaml"
+NARROW_INTERFACE="$DEMO_ROOT/dynamic_interface_narrow.yaml"
 ASSET_DIR="$APP_ROOT/assets/ddm"
 BUILD_APP="$APP_ROOT/build/ios/iphoneos/Runner.app"
 OUTPUT_ROOT="$DEMO_ROOT/build/size_comparison"
@@ -17,6 +18,7 @@ RELEASE_CACHE_BACKUP="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release.stand
 STATIC_OUTPUT="$OUTPUT_ROOT/static_standard"
 CONTROL_OUTPUT="$OUTPUT_ROOT/ddm_control"
 DYNAMIC_OUTPUT="$OUTPUT_ROOT/ddm_dynamic"
+NARROW_OUTPUT="$OUTPUT_ROOT/ddm_narrow"
 export FLUTTER_ROOT
 
 fail() {
@@ -27,6 +29,7 @@ fail() {
 [[ "$(uname -s)" == "Darwin" ]] || fail "iOS Release comparison requires macOS"
 [[ -x "$FLUTTER_WRAPPER" ]] || fail "Flutter DDM wrapper not found: $FLUTTER_WRAPPER"
 [[ -f "$INTERFACE" ]] || fail "dynamic interface not found: $INTERFACE"
+[[ -f "$NARROW_INTERFACE" ]] || fail "narrow dynamic interface not found: $NARROW_INTERFACE"
 
 shopt -s nullglob
 hidden_asset_dir="$(mktemp -d "${TMPDIR:-/tmp}/flutter-ddm-bytecode.XXXXXX")"
@@ -77,7 +80,7 @@ if release_is_ddm || [[ ! -d "$RELEASE_CACHE" ]]; then
 fi
 
 rm -rf "$OUTPUT_ROOT"
-mkdir -p "$STATIC_OUTPUT" "$CONTROL_OUTPUT" "$DYNAMIC_OUTPUT"
+mkdir -p "$STATIC_OUTPUT" "$CONTROL_OUTPUT" "$DYNAMIC_OUTPUT" "$NARROW_OUTPUT"
 
 copy_build() {
   local destination="$1"
@@ -168,6 +171,20 @@ copy_build "$DYNAMIC_OUTPUT"
 verify_bundled_engine "$DYNAMIC_OUTPUT/Runner.app"
 verify_bytecode_assets "$DYNAMIC_OUTPUT/Runner.app"
 
+echo "Compiling product-mode bytecode against the narrow interface..."
+DYNAMIC_INTERFACE="$NARROW_INTERFACE" "$SCRIPT_DIR/build_bytecode.sh" release
+
+echo "Building functional DDM Release with the narrow interface..."
+(
+  cd "$APP_ROOT"
+  build_release \
+    lib/main.dart \
+    "--extra-front-end-options=--dynamic-interface=$NARROW_INTERFACE"
+)
+copy_build "$NARROW_OUTPUT"
+verify_bundled_engine "$NARROW_OUTPUT/Runner.app"
+verify_bytecode_assets "$NARROW_OUTPUT/Runner.app"
+
 package_ipa() {
   local variant_dir="$1"
   rm -rf "$package_dir/Payload"
@@ -182,6 +199,7 @@ package_ipa() {
 package_ipa "$STATIC_OUTPUT"
 package_ipa "$CONTROL_OUTPUT"
 package_ipa "$DYNAMIC_OUTPUT"
+package_ipa "$NARROW_OUTPUT"
 
 path_bytes() {
   local path="$1"
@@ -218,6 +236,7 @@ printf 'variant,metric,bytes\n' >"$OUTPUT_ROOT/results.csv"
 write_variant_metrics static_standard "$STATIC_OUTPUT"
 write_variant_metrics ddm_control "$CONTROL_OUTPUT"
 write_variant_metrics ddm_dynamic "$DYNAMIC_OUTPUT"
+write_variant_metrics ddm_narrow "$NARROW_OUTPUT"
 
 metric_value() {
   local variant="$1"
@@ -261,6 +280,11 @@ dynamic_aot="$(metric_value ddm_dynamic app_aot_bytes)"
 control_assets="$(metric_value ddm_control flutter_assets_bytes)"
 dynamic_assets="$(metric_value ddm_dynamic flutter_assets_bytes)"
 dynamic_bytecode="$(metric_value ddm_dynamic bytecode_bytes)"
+narrow_app="$(metric_value ddm_narrow app_logical_bytes)"
+narrow_ipa="$(metric_value ddm_narrow ipa_compressed_bytes)"
+narrow_aot="$(metric_value ddm_narrow app_aot_bytes)"
+narrow_assets="$(metric_value ddm_narrow flutter_assets_bytes)"
+narrow_bytecode="$(metric_value ddm_narrow bytecode_bytes)"
 
 cat >"$OUTPUT_ROOT/report.md" <<EOF
 # iOS Release DDM size comparison
@@ -271,6 +295,7 @@ cat >"$OUTPUT_ROOT/report.md" <<EOF
 - Static baseline: standard Engine, equivalent features linked into AOT, no bytecode assets.
 - DDM control: DDM Engine and bytecode, but no dynamic interface; size attribution only.
 - DDM dynamic: DDM Engine, dynamic interface, and bytecode; the functional DDM package.
+- DDM narrow: same functional DDM app with only the Material classes it uses exposed.
 
 | Metric | Static baseline | DDM dynamic | Difference |
 |---|---:|---:|---:|
@@ -291,6 +316,16 @@ The same flag changes Flutter assets from $(human_bytes "$control_assets") to
 $(human_bytes "$dynamic_assets"): $(signed_delta "$control_assets" "$dynamic_assets")
 ($(percent_delta "$control_assets" "$dynamic_assets")), primarily because the
 complete Material icon font can no longer be tree-shaken.
+
+## Narrow-interface optimization
+
+| Metric | Whole Material library | Used APIs only | Difference |
+|---|---:|---:|---:|
+| Runner.app logical files | $(human_bytes "$dynamic_app") | $(human_bytes "$narrow_app") | $(signed_delta "$dynamic_app" "$narrow_app") ($(percent_delta "$dynamic_app" "$narrow_app")) |
+| Unsigned compressed IPA | $(human_bytes "$dynamic_ipa") | $(human_bytes "$narrow_ipa") | $(signed_delta "$dynamic_ipa" "$narrow_ipa") ($(percent_delta "$dynamic_ipa" "$narrow_ipa")) |
+| App AOT snapshot | $(human_bytes "$dynamic_aot") | $(human_bytes "$narrow_aot") | $(signed_delta "$dynamic_aot" "$narrow_aot") ($(percent_delta "$dynamic_aot" "$narrow_aot")) |
+| Flutter assets | $(human_bytes "$dynamic_assets") | $(human_bytes "$narrow_assets") | $(signed_delta "$dynamic_assets" "$narrow_assets") ($(percent_delta "$dynamic_assets" "$narrow_assets")) |
+| Dynamic bytecode | $(human_bytes "$dynamic_bytecode") | $(human_bytes "$narrow_bytecode") | $(signed_delta "$dynamic_bytecode" "$narrow_bytecode") |
 
 Raw byte counts are in \`results.csv\`. Both \`Runner.app\` and
 \`Runner-unsigned.ipa\` include the bytecode for DDM variants. The IPA is an
