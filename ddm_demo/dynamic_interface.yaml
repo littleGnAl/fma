@@ -9,3 +9,11 @@ callable:
   - library: 'dart:core'
   - library: 'package:host_api/host_api.dart'
   - library: 'package:flutter/material.dart'
+
+# Expose the complete Material umbrella library for module-defined Flutter
+# classes, including StatelessWidget, StatefulWidget, and State.
+extendable:
+  - library: 'package:flutter/material.dart'
+
+can-be-overridden:
+  - library: 'package:flutter/material.dart'
