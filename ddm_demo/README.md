@@ -1,8 +1,10 @@
 # Flutter Dart Dynamic Modules demo
 
-This workspace builds two Dart packages as dynamic-module bytecode, bundles
-them as Flutter assets, and creates an unsigned iOS Simulator app using the
-matching DDM-enabled Flutter engine.
+This workspace builds three packages as dynamic-module bytecode, bundles them
+as Flutter assets, and creates an unsigned iOS Simulator app using the matching
+DDM-enabled Flutter engine. Two modules call a host API; the third defines a
+Flutter `StatelessWidget` class in bytecode and returns its instance to the host
+Widget tree.
 
 ## Layout
 
@@ -10,6 +12,7 @@ matching DDM-enabled Flutter engine.
 - `packages/host_api`: interface shared by the host and modules.
 - `packages/feature_hello`: first bytecode module.
 - `packages/feature_math`: second bytecode module.
+- `packages/feature_widget`: bytecode-defined Flutter Widget module.
 - `packages/dynamic_modules`: loader API vendored from the pinned Dart SDK.
 - `dynamic_interface.yaml`: APIs retained and exposed by the host.
 - `tool/build_bytecode.sh`: host kernel and module bytecode compiler.
@@ -45,8 +48,28 @@ SIMULATOR_ID=<simulator-udid> \
   ./ddm_demo/tool/build_ios_simulator.sh
 ```
 
-The build script verifies that both bytecode files were bundled unchanged and
+The build script verifies that all bytecode files were bundled unchanged and
 that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
+
+## Dynamic Flutter Widget
+
+`feature_widget` imports `package:flutter/widgets.dart`, defines
+`DynamicHelloWidget extends StatelessWidget`, and overrides `build`. Its
+annotated entry point returns a `DynamicHelloWidget` instance. The host accepts
+the returned value as a `Widget` and inserts it into its existing Widget tree.
+
+The dynamic interface explicitly exposes only the required Flutter framework
+surface:
+
+- `StatelessWidget` is callable and extendable.
+- `StatelessWidget.build` can be overridden.
+- `BuildContext` and `Widget` can be used as types.
+- `Text` is callable from the module.
+
+Adding more framework widgets or APIs requires adding their defining library,
+class, and members to `dynamic_interface.yaml`. Exposing an entire Flutter
+library is possible but creates a much broader host contract and retains more
+code in the host build.
 
 ## Compiler target and Flutter Tool forwarding
 

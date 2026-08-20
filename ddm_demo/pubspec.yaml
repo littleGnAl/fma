@@ -9,4 +9,5 @@ workspace:
   - packages/dynamic_modules
   - packages/feature_hello
   - packages/feature_math
+  - packages/feature_widget
   - packages/host_api

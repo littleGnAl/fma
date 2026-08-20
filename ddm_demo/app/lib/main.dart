@@ -34,9 +34,11 @@ class _DynamicModulesPageState extends State<DynamicModulesPage>
   static const _moduleAssets = <String>[
     'assets/ddm/feature_hello.bytecode',
     'assets/ddm/feature_math.bytecode',
+    'assets/ddm/feature_widget.bytecode',
   ];
 
   final Map<String, String> _messages = <String, String>{};
+  final List<Widget> _dynamicWidgets = <Widget>[];
   String _status = 'Bytecode modules have not been loaded.';
   bool _isLoading = false;
 
@@ -49,6 +51,7 @@ class _DynamicModulesPageState extends State<DynamicModulesPage>
     setState(() {
       _isLoading = true;
       _messages.clear();
+      _dynamicWidgets.clear();
       _status = 'Loading bytecode assets…';
     });
 
@@ -60,17 +63,22 @@ class _DynamicModulesPageState extends State<DynamicModulesPage>
           data.lengthInBytes,
         );
         final entryPointResult = await loadModuleFromBytes(bytes);
-        if (entryPointResult is! ModuleInitializer) {
+        if (entryPointResult is ModuleInitializer) {
+          entryPointResult(this);
+        } else if (entryPointResult is Widget) {
+          _dynamicWidgets.add(entryPointResult);
+        } else {
           throw StateError(
             '$asset returned ${entryPointResult.runtimeType}; '
-            'expected ModuleInitializer.',
+            'expected ModuleInitializer or Widget.',
           );
         }
-        entryPointResult(this);
       }
 
       setState(() {
-        _status = 'Loaded ${_messages.length} dynamic modules.';
+        _status =
+            'Loaded ${_messages.length} logic modules and '
+            '${_dynamicWidgets.length} Flutter widget modules.';
       });
     } catch (error, stackTrace) {
       debugPrint('Failed to load a dynamic module: $error\n$stackTrace');
@@ -116,6 +124,13 @@ class _DynamicModulesPageState extends State<DynamicModulesPage>
                       child: ListTile(
                         title: Text(entry.key),
                         subtitle: Text(entry.value),
+                      ),
+                    ),
+                  for (final widget in _dynamicWidgets)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: widget,
                       ),
                     ),
                 ],
