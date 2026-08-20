@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:host_api/material_no_icons.dart';
 
 @pragma('dyn-module:entry-point')
 Object? dynamicModuleEntrypoint() {
@@ -20,7 +20,7 @@ class DynamicStatelessCard extends StatelessWidget {
         padding: EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(Icons.widgets, color: Colors.orange),
+            Text('Stateless'),
             SizedBox(width: 12),
             Expanded(
               child: Text('StatelessWidget defined in dynamic bytecode.'),
@@ -58,7 +58,7 @@ class _DynamicCounterCardState extends State<DynamicCounterCard> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.extension, color: Colors.deepPurple),
+            const Text('Stateful'),
             const SizedBox(height: 8),
             Text('Dynamic bytecode counter: $_count'),
             const SizedBox(height: 8),

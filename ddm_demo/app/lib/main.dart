@@ -1,6 +1,6 @@
 import 'package:dynamic_modules/dynamic_modules.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:host_api/material_no_icons.dart';
 
 import 'demo_app.dart';
 

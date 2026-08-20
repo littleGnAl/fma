@@ -13,34 +13,54 @@ package sizes below.
 
 | Metric | Static baseline | DDM dynamic | Difference |
 |---|---:|---:|---:|
-| Runner.app logical files | 13.99 MiB | 35.85 MiB | +21.85 MiB (+156.2%) |
+| Runner.app logical files | 13.99 MiB | 35.84 MiB | +21.85 MiB (+156.2%) |
 | Unsigned compressed IPA | 6.00 MiB | 13.30 MiB | +7.30 MiB (+121.6%) |
 | Flutter Engine binary | 9.01 MiB | 9.17 MiB | +0.16 MiB (+1.8%) |
 | App AOT snapshot | 3.73 MiB | 24.22 MiB | +20.49 MiB (+548.7%) |
-| Flutter assets | 110.49 KiB | 1.32 MiB | +1.21 MiB (+1120.8%) |
-| Dynamic bytecode (included above) | 0 B | 8.15 KiB | +8.15 KiB |
+| Flutter assets | 110.27 KiB | 1.32 MiB | +1.21 MiB (+1122.1%) |
+| Dynamic bytecode (included above) | 0 B | 6.98 KiB | +6.98 KiB |
+
+## Complete Material without Icons
+
+`material_no_icons.dart` re-exports
+`package:flutter/material.dart` with `hide Icons`. The dynamic interface exposes
+that facade at library granularity, so new public Material APIs remain available
+without maintaining a class/member list.
+
+| Metric | Whole Material library | Material except Icons | Reduction |
+|---|---:|---:|---:|
+| Runner.app logical files | 35.84 MiB | 32.37 MiB | -3.48 MiB (-9.7%) |
+| Unsigned compressed IPA | 13.30 MiB | 11.98 MiB | -1.32 MiB (-9.9%) |
+| App AOT snapshot | 24.22 MiB | 21.94 MiB | -2.28 MiB (-9.4%) |
+| Flutter assets | 1.32 MiB | 123.73 KiB | -1.20 MiB (-90.8%) |
+| Dynamic bytecode | 6.98 KiB | 6.98 KiB | unchanged |
+
+Hiding `Icons` recovers almost all icon-font assets, but most of the retained
+framework code remains because every other Material export is still part of the
+dynamic host contract. The no-Icons app is therefore still 15.83 MiB larger
+than the narrow-interface app.
 
 ## Narrow Material interface
 
 The narrow interface exposes only the Flutter types, constructors, fields, and
 methods referenced by `feature_widget`. Constructor-bearing Widget classes are
-authorized at class level, while `Icons`, `Colors`, `MainAxisSize`, and
+authorized at class level, while `Colors`, `MainAxisSize`, and
 `MaterialColor.shade50` are reduced to the exact members used. It compiles the
-same 8,349-byte module set successfully. This follows the
+same 7,144-byte module set successfully. This follows the
 [official dynamic-interface format](https://github.com/dart-lang/sdk/blob/main/pkg/vm/dynamic_interface.md),
 where a class item exposes all public members while a class-member item exposes
 only one member.
 
 | Metric | Whole Material library | Used APIs only | Reduction |
 |---|---:|---:|---:|
-| Runner.app logical files | 35.85 MiB | 16.55 MiB | -19.29 MiB (-53.8%) |
-| Unsigned compressed IPA | 13.30 MiB | 6.94 MiB | -6.36 MiB (-47.8%) |
-| App AOT snapshot | 24.22 MiB | 6.13 MiB | -18.09 MiB (-74.7%) |
-| Flutter assets | 1.32 MiB | 118.88 KiB | -1.20 MiB (-91.2%) |
-| Dynamic bytecode | 8.15 KiB | 8.15 KiB | unchanged |
+| Runner.app logical files | 35.84 MiB | 16.53 MiB | -19.31 MiB (-53.9%) |
+| Unsigned compressed IPA | 13.30 MiB | 6.93 MiB | -6.36 MiB (-47.9%) |
+| App AOT snapshot | 24.22 MiB | 6.11 MiB | -18.11 MiB (-74.8%) |
+| Flutter assets | 1.32 MiB | 117.48 KiB | -1.20 MiB (-91.3%) |
+| Dynamic bytecode | 6.98 KiB | 6.98 KiB | unchanged |
 
-Compared with the non-DDM static baseline, the optimized DDM app is 2.56 MiB
-larger (+18.3%), and its compressed unsigned IPA is 0.93 MiB larger (+15.6%).
+Compared with the non-DDM static baseline, the optimized DDM app is 2.54 MiB
+larger (+18.2%), and its compressed unsigned IPA is 0.93 MiB larger (+15.5%).
 The remaining fixed and retained-code costs are therefore much smaller than
 the whole-library result, but they do not disappear.
 
@@ -58,12 +78,13 @@ difference is `--dynamic-interface`:
 | DDM-only metric | Without interface | With interface | Difference |
 |---|---:|---:|---:|
 | App AOT snapshot | 3.73 MiB | 24.22 MiB | +20.49 MiB (+548.7%) |
-| Flutter assets | 118.66 KiB | 1.32 MiB | +1.20 MiB |
+| Flutter assets | 117.48 KiB | 1.32 MiB | +1.20 MiB |
 
-The broad-interface asset increase is primarily the Material icon font: it
-grows from the tree-shaken 1,600-byte subset to the complete 1,261,080-byte
-font. Restricting `Icons` to `widgets` and `extension` restores the 1,600-byte
-tree-shaken font in the narrow package.
+The broad-interface asset increase is primarily the Material icon font. Its
+measured sizes are 1,261,080 bytes with whole Material, 7,776 bytes with the
+no-Icons facade, and 1,380 bytes with the narrow interface. The facade excludes
+the `Icons` constant catalog, while other retained Material implementations can
+still retain a small number of glyphs.
 
 The unsigned IPA is a compression measurement archive, not an installable App
 Store artifact. Reproduce the exact raw-byte report with

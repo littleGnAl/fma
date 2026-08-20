@@ -15,6 +15,8 @@ tree.
 - `packages/feature_widget`: bytecode-defined Flutter Widget module.
 - `packages/dynamic_modules`: loader API vendored from the pinned Dart SDK.
 - `dynamic_interface.yaml`: APIs retained and exposed by the host.
+- `dynamic_interface_material_no_icons.yaml`: complete Material exports through
+  a facade that hides `Icons`.
 - `dynamic_interface_narrow.yaml`: only the Material classes and members used
   by the current Widget module.
 - `tool/build_bytecode.sh`: host kernel and module bytecode compiler.
@@ -56,7 +58,8 @@ that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
 
 ## Dynamic Flutter Widget
 
-`feature_widget` imports `package:flutter/material.dart` and defines both
+`feature_widget` imports a facade that re-exports
+`package:flutter/material.dart` with `Icons` hidden and defines both
 `DynamicStatelessCard extends StatelessWidget` and
 `DynamicCounterCard extends StatefulWidget` with its own `State`. Its annotated
 entry point returns a Widget tree containing both components, which the host
@@ -119,21 +122,24 @@ curl -L \
 ./ddm_demo/tool/compare_release_size.sh
 ```
 
-The script builds four unsigned arm64 Release apps:
+The script builds five unsigned arm64 Release apps:
 
 1. A standard Engine app with all three features linked statically and no
    bytecode assets.
 2. A size-only DDM control with the DDM Engine and bytecode but no dynamic
    interface.
 3. The functional DDM app with the DDM Engine, bytecode, and dynamic interface.
-4. The same functional DDM app with the narrow class/member interface.
+4. The functional DDM app with every Material export except `Icons`, without a
+   class/member allowlist.
+5. The same functional DDM app with the narrow class/member interface.
 
 The control and functional builds keep the Engine, host source, loader, and
 bytecode constant. Their difference isolates code and assets retained by the
 dynamic interface. The script restores the original Release Engine cache on
 exit and writes raw byte counts plus a Markdown report under
-`build/size_comparison`. The broad-versus-narrow comparison shows how much
-tree-shaking can be recovered without changing the bytecode module. The
+`build/size_comparison`. The broad-versus-no-Icons comparison isolates the
+cost of retaining `Icons`, while broad-versus-narrow shows the remaining
+framework tree-shaking available with a precise allowlist. The
 checked-in result from this revision is in
 [`release_size_comparison.md`](release_size_comparison.md).
 
@@ -147,6 +153,14 @@ DYNAMIC_INTERFACE="$PWD/ddm_demo/dynamic_interface_narrow.yaml" \
 The whole-library interface remains the default because it permits future
 modules to use any public Material API. The narrow interface must be updated
 whenever a module starts using another host API.
+
+To keep the complete Material API automatically synchronized while excluding
+the icon constant catalog, use:
+
+```bash
+DYNAMIC_INTERFACE="$PWD/ddm_demo/dynamic_interface_material_no_icons.yaml" \
+  ./ddm_demo/tool/build_ios_simulator.sh
+```
 
 The Flutter source was downloaded as a GitHub archive, so its locally created
 Git history reports `0.0.0-unknown`. The template `flutter_test` dependency was
