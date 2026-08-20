@@ -2,9 +2,8 @@
 
 This workspace builds three packages as dynamic-module bytecode, bundles them
 as Flutter assets, and creates an unsigned iOS Simulator app using the matching
-DDM-enabled Flutter engine. Two modules call a host API; the third defines a
-Flutter `StatelessWidget` class in bytecode and returns its instance to the host
-Widget tree.
+DDM-enabled Flutter engine. Two modules call a host API; the third constructs a
+Flutter Material Widget tree in bytecode and returns it to the host Widget tree.
 
 ## Layout
 
@@ -53,31 +52,36 @@ that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
 
 ## Dynamic Flutter Widget
 
-`feature_widget` imports `package:flutter/widgets.dart`, defines
-`DynamicHelloWidget extends StatelessWidget`, and overrides `build`. Its
-annotated entry point returns a `DynamicHelloWidget` instance. The host accepts
+`feature_widget` imports `package:flutter/material.dart` and constructs a
+Material `Card` tree directly in its annotated entry point. The host accepts
 the returned value as a `Widget` and inserts it into its existing Widget tree.
 
 The dynamic interface exposes the complete public `package:flutter/material.dart`
-surface as callable and usable as types. Since `material.dart` also exports
-`widgets.dart`, separate callable/type entries for `Text`, `Widget`,
-`BuildContext`, and `StatelessWidget` are unnecessary.
+surface at library granularity. Since `material.dart` also exports
+`widgets.dart`, no individual Flutter class or member entries are needed.
 
-- The complete Material library is callable and can be used as types.
-- `StatelessWidget` is additionally extendable.
-- `StatelessWidget.build` can be overridden.
+- Public Material APIs are callable through statically resolved invocations.
+- Public Material classes can be used as types.
 
 This is intentionally a broad host contract: it retains substantially more
 Flutter framework code than exposing individual classes and members. APIs that
-are not exported by `material.dart` still require their own dynamic-interface
-entries.
+are not exported by `material.dart` still require their own library-level
+dynamic-interface entries.
+
+The current DDM compiler cannot mark the entire Material library as
+`dynamically-callable`, `extendable`, or `can-be-overridden`: Material exports
+classes such as `WidgetStateMapper` that inherit `noSuchMethod`, and those
+classes cannot be exposed with these permissions. Here, "dynamically callable"
+specifically means Dart calls through a `dynamic` receiver; it is separate from
+loading a DDM bytecode module. The demo therefore exposes the complete Material
+library for statically resolved calls and type use, without class-level rules.
 
 ## Compiler target and Flutter Tool forwarding
 
 The standalone Dart SDK example uses `--target vm` together with
 `vm_platform.dill`. This demo is a Flutter host instead: Flutter Tool compiles
 the app with its `flutter` target and a Flutter-patched platform dill. The host
-kernel and both bytecode modules therefore use `--target flutter` and the same
+kernel and all bytecode modules therefore use `--target flutter` and the same
 `flutter_patched_sdk/platform_strong.dill`, so their compiler model matches the
 actual iOS app build.
 

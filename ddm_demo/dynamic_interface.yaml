@@ -1,24 +1,11 @@
 # Logic module entry points return a `void Function(ModuleRegistry)`. The
-# Flutter module defines a StatelessWidget and returns it to the host.
+# Flutter module constructs a Material Widget tree and returns it to the host.
 can-be-used-as-type:
   - library: 'package:host_api/host_api.dart'
-    class: 'ModuleRegistry'
   - library: 'package:flutter/material.dart'
 
 # Dynamic modules use Dart core APIs and call back into the host registry.
 callable:
   - library: 'dart:core'
   - library: 'package:host_api/host_api.dart'
-    class: 'ModuleRegistry'
-    member: 'registerMessage'
   - library: 'package:flutter/material.dart'
-
-# A dynamic module can define a new StatelessWidget class.
-extendable:
-  - library: 'package:flutter/src/widgets/framework.dart'
-    class: 'StatelessWidget'
-
-can-be-overridden:
-  - library: 'package:flutter/src/widgets/framework.dart'
-    class: 'StatelessWidget'
-    member: 'build'
