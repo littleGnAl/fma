@@ -53,11 +53,13 @@ that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
 
 ## Dynamic Flutter Widget
 
-`feature_widget` imports `package:flutter/material.dart`, defines both
-`DynamicCounterCard extends StatefulWidget` and its `State`, and returns the
-widget from its annotated entry point. The host inserts it into the existing
-Widget tree. Pressing the module-defined button invokes bytecode code and calls
-`setState`, proving that the dynamically loaded State lifecycle remains active.
+`feature_widget` imports `package:flutter/material.dart` and defines both
+`DynamicStatelessCard extends StatelessWidget` and
+`DynamicCounterCard extends StatefulWidget` with its own `State`. Its annotated
+entry point returns a Widget tree containing both components, which the host
+inserts into the existing Widget tree. Pressing the module-defined button
+invokes bytecode code and calls `setState`, proving that the dynamically loaded
+State lifecycle remains active.
 
 The dynamic interface exposes the complete public `package:flutter/material.dart`
 surface at library granularity. Since `material.dart` also exports

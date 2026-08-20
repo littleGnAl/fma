@@ -1,7 +1,36 @@
 import 'package:flutter/material.dart';
 
 @pragma('dyn-module:entry-point')
-Object? dynamicModuleEntrypoint() => const DynamicCounterCard();
+Object? dynamicModuleEntrypoint() {
+  return const Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [DynamicStatelessCard(), DynamicCounterCard()],
+  );
+}
+
+/// This StatelessWidget class and its build method exist only in bytecode.
+class DynamicStatelessCard extends StatelessWidget {
+  const DynamicStatelessCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.amber.shade50,
+      child: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.widgets, color: Colors.orange),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text('StatelessWidget defined in dynamic bytecode.'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Both this StatefulWidget and its State exist only in dynamic bytecode.
 class DynamicCounterCard extends StatefulWidget {
