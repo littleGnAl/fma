@@ -1,0 +1,15 @@
+name: mini_app_protocol
+description: Signed Flutter mini-app package protocol used by the DDM MVP.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  archive: ^4.0.7
+  crypto: ^3.0.6
+
+dev_dependencies:
+  test: ^1.26.2

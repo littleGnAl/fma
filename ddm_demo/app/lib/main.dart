@@ -1,32 +1,31 @@
-import 'package:dynamic_modules/dynamic_modules.dart';
-import 'package:flutter/services.dart';
-import 'package:host_api/material_no_icons.dart';
+import 'package:flutter/material.dart';
 
-import 'demo_app.dart';
+import 'mini_app_mvp_app.dart';
+
+const miniAppBaseUrl = String.fromEnvironment(
+  'MINI_APP_BASE_URL',
+  defaultValue: 'http://127.0.0.1:8088/',
+);
+const miniAppRuntimeId = String.fromEnvironment(
+  'MINI_APP_RUNTIME_ID',
+  defaultValue: 'ios-simulator-debug-ddm-mvp-v1',
+);
+const miniAppDevSigningKey = String.fromEnvironment(
+  'MINI_APP_DEV_SIGNING_KEY',
+  defaultValue: 'local-ddm-mvp-signing-key',
+);
+const miniAppAutorunSmoke = bool.fromEnvironment('MINI_APP_AUTORUN_SMOKE');
+const miniAppSmokeRunId = String.fromEnvironment('MINI_APP_SMOKE_RUN_ID');
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    const DdmDemoApp(
-      moduleLoader: _loadBytecodeModules,
-      loadButtonLabel: 'Load bytecode modules',
+    const MiniAppMvpApp(
+      baseUrl: miniAppBaseUrl,
+      runtimeId: miniAppRuntimeId,
+      developmentSigningKey: miniAppDevSigningKey,
+      autorunSmoke: miniAppAutorunSmoke,
+      smokeRunId: miniAppSmokeRunId,
     ),
   );
-}
-
-Future<List<Object?>> _loadBytecodeModules() async {
-  const moduleAssets = <String>[
-    'assets/ddm/feature_hello.bytecode',
-    'assets/ddm/feature_math.bytecode',
-    'assets/ddm/feature_widget.bytecode',
-  ];
-  final results = <Object?>[];
-  for (final asset in moduleAssets) {
-    final data = await rootBundle.load(asset);
-    final bytes = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
-    results.add(await loadModuleFromBytes(bytes));
-  }
-  return results;
 }

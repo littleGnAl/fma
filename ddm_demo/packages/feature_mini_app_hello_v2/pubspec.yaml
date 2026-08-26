@@ -1,0 +1,12 @@
+name: feature_mini_app_hello_v2
+description: Hello mini-app v2 compiled as Flutter DDM bytecode.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  host_api: any
+  mini_app_sdk: any

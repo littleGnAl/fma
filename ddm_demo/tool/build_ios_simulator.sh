@@ -7,13 +7,22 @@ DEMO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
-INTERFACE="${DYNAMIC_INTERFACE:-$DEMO_ROOT/dynamic_interface.yaml}"
+INTERFACE="${DYNAMIC_INTERFACE:-$DEMO_ROOT/dynamic_interface_mini_app.yaml}"
+MINI_APP_BASE_URL="${MINI_APP_BASE_URL:-http://127.0.0.1:8088/}"
+MINI_APP_RUNTIME_ID="${MINI_APP_RUNTIME_ID:-ios-simulator-debug-ddm-mvp-v1}"
+MINI_APP_DEV_SIGNING_KEY="${MINI_APP_DEV_SIGNING_KEY:-local-ddm-mvp-signing-key}"
+MINI_APP_AUTORUN_SMOKE="${MINI_APP_AUTORUN_SMOKE:-false}"
+MINI_APP_SMOKE_RUN_ID="${MINI_APP_SMOKE_RUN_ID:-}"
 export FLUTTER_ROOT
+export MINI_APP_RUNTIME_ID
+export MINI_APP_DEV_SIGNING_KEY
 
 [[ -x "$FLUTTER_WRAPPER" ]] || {
   echo "error: Flutter DDM wrapper not found: $FLUTTER_WRAPPER" >&2
   exit 1
 }
+
+"$FLUTTER_WRAPPER" apply
 
 ddm_status="$("$FLUTTER_WRAPPER" status)"
 if [[ "$ddm_status" != *'Active iOS Debug engine: DDM'* ]]; then
@@ -25,12 +34,19 @@ fi
 cd "$DEMO_ROOT/app"
 "$FLUTTER_WRAPPER" flutter pub get
 
-"$SCRIPT_DIR/build_bytecode.sh"
+if [[ "${SKIP_DDM_BYTECODE_BUILD:-false}" != true ]]; then
+  "$SCRIPT_DIR/build_bytecode.sh"
+fi
 
 "$FLUTTER_WRAPPER" flutter build ios \
   --debug \
   --simulator \
   --no-codesign \
+  "--dart-define=MINI_APP_BASE_URL=$MINI_APP_BASE_URL" \
+  "--dart-define=MINI_APP_RUNTIME_ID=$MINI_APP_RUNTIME_ID" \
+  "--dart-define=MINI_APP_DEV_SIGNING_KEY=$MINI_APP_DEV_SIGNING_KEY" \
+  "--dart-define=MINI_APP_AUTORUN_SMOKE=$MINI_APP_AUTORUN_SMOKE" \
+  "--dart-define=MINI_APP_SMOKE_RUN_ID=$MINI_APP_SMOKE_RUN_ID" \
   "--extra-front-end-options=--dynamic-interface=$INTERFACE"
 
 APP_BUNDLE="$DEMO_ROOT/app/build/ios/iphonesimulator/Runner.app"
@@ -41,7 +57,6 @@ APP_BUNDLE="$DEMO_ROOT/app/build/ios/iphonesimulator/Runner.app"
 
 ACTIVE_FLUTTER="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios/Flutter.xcframework/ios-arm64_x86_64-simulator/Flutter.framework/Flutter"
 BUNDLED_FLUTTER="$APP_BUNDLE/Frameworks/Flutter.framework/Flutter"
-BUNDLED_ASSET_DIR="$APP_BUNDLE/Frameworks/App.framework/flutter_assets/assets/ddm"
 
 extract_uuids() {
   dwarfdump --uuid "$1" | \
@@ -53,18 +68,6 @@ extract_uuids() {
   echo "error: bundled Flutter.framework does not match the active DDM engine" >&2
   exit 1
 }
-
-for bytecode in "$DEMO_ROOT/app/assets/ddm"/*.bytecode; do
-  bundled_bytecode="$BUNDLED_ASSET_DIR/$(basename "$bytecode")"
-  [[ -f "$bundled_bytecode" ]] || {
-    echo "error: bytecode asset is missing from app: $bundled_bytecode" >&2
-    exit 1
-  }
-  cmp -s "$bytecode" "$bundled_bytecode" || {
-    echo "error: bundled bytecode differs from generated file: $bundled_bytecode" >&2
-    exit 1
-  }
-done
 
 echo "Simulator app: $APP_BUNDLE"
 echo "Install with: xcrun simctl install booted '$APP_BUNDLE'"

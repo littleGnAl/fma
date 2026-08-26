@@ -9,5 +9,10 @@ workspace:
   - packages/dynamic_modules
   - packages/feature_hello
   - packages/feature_math
+  - packages/feature_mini_app_hello_v1
+  - packages/feature_mini_app_hello_v2
   - packages/feature_widget
   - packages/host_api
+  - packages/mini_app_protocol
+  - packages/mini_app_runtime
+  - packages/mini_app_sdk

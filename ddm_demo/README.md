@@ -1,20 +1,43 @@
-# Flutter Dart Dynamic Modules demo
+# Flutter DDM mini-app MVP
 
-This workspace builds three packages as dynamic-module bytecode, bundles them
-as Flutter assets, and creates an unsigned iOS Simulator app using the matching
-DDM-enabled Flutter engine. Two modules call a host API; the third defines a
-stateful Flutter Material Widget in bytecode and returns it to the host Widget
-tree.
+This workspace implements the vertical slice described in
+[`../research/flutter-ddm-mini-app-framework-design.md`](../research/flutter-ddm-mini-app-framework-design.md):
+a Flutter host resolves `miniapp://hello/home`, downloads a signed `.fmp` over
+loopback HTTP, verifies and atomically caches it, loads its Dart bytecode with
+DDM, transactionally registers `/home` and `/detail`, and inserts the returned
+Widgets into the host Navigator.
+
+The checked-in MVP proves these behaviors on an iOS Simulator:
+
+- hello v1 and v2 are separate `.fmp` ZIP packages with unique Dart library
+  prefixes, a canonical manifest, payload hashes, a signature, and an asset;
+- first open uses HTTP while a later process can open offline from cached
+  release metadata and package bytes;
+- concurrent package preparation downloads once, and each package is loaded
+  into a process once;
+- a running v1 session stays on v1 after v2 is published;
+- a new session uses v2, and rollback makes later sessions reuse v1;
+- undeclared or missing route registrations never commit;
+- downloadable hello bytecode and `.fmp` files are not bundled in Runner.app.
 
 ## Layout
 
-- `app`: Flutter host and bytecode loader UI.
+- `app`: Flutter host, `MiniAppGatePage`, Navigator adapter, and real DDM adapter.
+- `packages/mini_app_protocol`: manifest models, ZIP builder, hashes, development
+  signature, and package verifier.
+- `packages/mini_app_sdk`: stable registrar, page, navigation, and asset contract
+  shared by the host and dynamic modules.
+- `packages/mini_app_runtime`: HTTP/catalog adapters, atomic stores,
+  `MiniAppManager`, transactional registration, and version-locked sessions.
+- `packages/feature_mini_app_hello_v1` and
+  `packages/feature_mini_app_hello_v2`: real dynamic Flutter page modules.
 - `packages/host_api`: interface shared by the host and modules.
 - `packages/feature_hello`: first bytecode module.
 - `packages/feature_math`: second bytecode module.
 - `packages/feature_widget`: bytecode-defined Flutter Widget module.
 - `packages/dynamic_modules`: loader API vendored from the pinned Dart SDK.
-- `dynamic_interface.yaml`: APIs retained and exposed by the host.
+- `dynamic_interface_mini_app.yaml`: host contract used by the MVP.
+- `dynamic_interface.yaml`: original logic/Widget experiment contract.
 - `dynamic_interface_material_no_icons.yaml`: complete Material exports through
   a facade that hides `Icons`.
 - `dynamic_interface_material_used_types.yaml`: a library-level interface
@@ -22,17 +45,60 @@ tree.
 - `dynamic_interface_narrow.yaml`: only the Material classes and members used
   by the current Widget module.
 - `tool/build_bytecode.sh`: host kernel and module bytecode compiler.
+- `tool/build_mini_app_repository.dart`: creates and verifies the `.fmp` files
+  and release catalog.
+- `tool/serve_mini_app_repository.dart`: loopback package server with development
+  publish/rollback endpoints.
 - `tool/build_ios_simulator.sh`: complete simulator build.
+- `tool/test_mini_app_mvp.sh`: full automated online and offline acceptance run.
 - `tool/compare_release_size.sh`: static-versus-DDM iOS Release size experiment.
 
-## Build
+## One-command validation
 
 From the repository root:
 
 ```bash
-./use_ios_ddm.sh apply
-./ddm_demo/tool/build_ios_simulator.sh
+./ddm_demo/tool/test_mini_app_mvp.sh
 ```
+
+The script restores the pinned DDM Engine, runs analysis and all protocol/runtime
+tests, compiles both uniquely prefixed modules, creates and verifies both `.fmp`
+files, exercises the local release server, builds Runner.app, then launches an
+available Simulator twice. The first launch must log the online
+v1 → v2 → v1 result; after the server is stopped, the second launch must log an
+offline cache hit.
+
+Set `SIMULATOR_ID=<udid>` to choose a Simulator. Otherwise an already booted
+device is preferred, followed by the first available device.
+
+## Manual run
+
+Build the repository and start the loopback server in the first terminal:
+
+```bash
+./use_ios_ddm.sh apply
+cd ddm_demo
+PUB_HOSTED_URL=https://pub.flutter-io.cn \
+  ../flutter/bin/cache/dart-sdk/bin/dart pub get
+./tool/build_bytecode.sh
+../flutter/bin/cache/dart-sdk/bin/dart run \
+  tool/serve_mini_app_repository.dart \
+  --repository build/mini_app_repository \
+  --port 8088
+```
+
+Build, install, and launch the host from another terminal:
+
+```bash
+MINI_APP_BASE_URL=http://127.0.0.1:8088/ \
+SIMULATOR_ID=<simulator-udid> \
+  ./ddm_demo/tool/build_ios_simulator.sh
+```
+
+The host UI can open `miniapp://hello/home`, publish v2 for new sessions, and
+roll back to v1. While a mini-app session is open, the AppBar release menu can
+publish v2 without changing that session; its `/detail` navigation continues to
+use the session's original version.
 
 The output app is:
 
@@ -40,25 +106,27 @@ The output app is:
 ddm_demo/app/build/ios/iphonesimulator/Runner.app
 ```
 
-Install it into a booted simulator with:
+The generated repository is under `ddm_demo/build/mini_app_repository`. The
+build script verifies that Runner.app uses the active DDM Flutter.framework.
+The acceptance script additionally verifies that the downloaded mini-app code
+is absent from the app bundle.
 
-```bash
-xcrun simctl install booted \
-  ddm_demo/app/build/ios/iphonesimulator/Runner.app
-```
+## Security boundary
 
-Alternatively, provide a simulator ID to build, boot, install, and launch in
-one command:
+This is a first-party MVP on one root isolate, not a third-party sandbox. The
+`DevHmacManifestSigner` uses a symmetric development key that is also present in
+the host; it only demonstrates the signed-manifest protocol. Production must
+replace it with asymmetric verification and keep the private signing key
+outside the app. The local publish/rollback endpoint binds only to loopback and
+is development tooling.
 
-```bash
-SIMULATOR_ID=<simulator-udid> \
-  ./ddm_demo/tool/build_ios_simulator.sh
-```
+## Earlier DDM experiments
 
-The build script verifies that all bytecode files were bundled unchanged and
-that the Flutter.framework UUIDs in `Runner.app` match the active DDM engine.
+The original logic, stateful Widget, dynamic-interface, and Release size
+experiments remain in the workspace and are still compiled by
+`tool/build_bytecode.sh`.
 
-## Dynamic Flutter Widget
+### Dynamic Flutter Widget
 
 `feature_widget` imports a facade that re-exports
 `package:flutter/material.dart` with `Icons` hidden and defines both
@@ -92,7 +160,7 @@ receiver; it is separate from loading a DDM bytecode module. It does not prevent
 library-wide direct calls, inheritance, overrides, or custom Widget and State
 subclasses.
 
-## Compiler target and Flutter Tool forwarding
+### Compiler target and Flutter Tool forwarding
 
 The standalone Dart SDK example uses `--target vm` together with
 `vm_platform.dill`. This demo is a Flutter host instead: Flutter Tool compiles
@@ -112,7 +180,7 @@ however, forward front-end arguments. The simulator script passes
 The bytecode modules themselves are produced separately by
 `tool/build_bytecode.sh` with the pinned `dart2bytecode` snapshot.
 
-## iOS Release size comparison
+### iOS Release size comparison
 
 Download the matching Release DDM artifact, then run the comparison:
 
@@ -155,9 +223,10 @@ DYNAMIC_INTERFACE="$PWD/ddm_demo/dynamic_interface_narrow.yaml" \
   ./ddm_demo/tool/build_ios_simulator.sh
 ```
 
-The whole-library interface remains the default because it permits future
-modules to use any public Material API. The narrow interface must be updated
-whenever a module starts using another host API.
+The mini-app contract is the default for the MVP build. The whole-library
+interface remains available for the earlier experiment because it permits
+future modules to use any public Material API. The narrow interface must be
+updated whenever a module starts using another host API.
 
 To keep the complete Material API automatically synchronized while excluding
 the icon constant catalog, use:
