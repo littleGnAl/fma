@@ -42,7 +42,7 @@ void main() {
       );
 
   MiniAppPackageVerifier verifier() => MiniAppPackageVerifier(
-    signer: DevHmacManifestSigner(signingKey),
+    verifier: DevHmacManifestSigner(signingKey),
     expectedRuntimeId: 'ios-simulator-debug-ddm-mvp-v1',
   );
 

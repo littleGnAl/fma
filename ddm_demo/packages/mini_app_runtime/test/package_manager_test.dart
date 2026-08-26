@@ -12,7 +12,7 @@ void main() {
     final transport = _MemoryTransport(fixture.packageBytes);
     final store = _MemoryPackageStore();
     final verifier = MiniAppPackageVerifier(
-      signer: DevHmacManifestSigner(fixture.signingKey),
+      verifier: DevHmacManifestSigner(fixture.signingKey),
       expectedRuntimeId: fixture.release.runtimeId,
     );
 
@@ -44,7 +44,7 @@ void main() {
       transport: transport,
       store: _MemoryPackageStore(),
       verifier: MiniAppPackageVerifier(
-        signer: DevHmacManifestSigner(fixture.signingKey),
+        verifier: DevHmacManifestSigner(fixture.signingKey),
         expectedRuntimeId: fixture.release.runtimeId,
       ),
     );

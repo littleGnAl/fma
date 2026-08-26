@@ -13,10 +13,15 @@ The checked-in MVP proves these behaviors on an iOS Simulator:
   prefixes, a canonical manifest, payload hashes, a signature, and an asset;
 - first open uses HTTP while a later process can open offline from cached
   release metadata and package bytes;
+- release metadata is promoted only after package verification, DDM loading,
+  and registration succeed; older version metadata remains available;
 - concurrent package preparation downloads once, and each package is loaded
   into a process once;
+- an already loaded definition remains usable if its disk package is deleted;
 - a running v1 session stays on v1 after v2 is published;
 - a new session uses v2, and rollback makes later sessions reuse v1;
+- the Simulator smoke mounts every dynamic Widget and executes the real
+  `/home → /detail → back` Navigator round trip;
 - undeclared or missing route registrations never commit;
 - downloadable hello bytecode and `.fmp` files are not bundled in Runner.app.
 
@@ -31,12 +36,15 @@ The checked-in MVP proves these behaviors on an iOS Simulator:
   `MiniAppManager`, transactional registration, and version-locked sessions.
 - `packages/feature_mini_app_hello_v1` and
   `packages/feature_mini_app_hello_v2`: real dynamic Flutter page modules.
+- `packages/feature_mini_app_hello_shared`: page implementation compiled
+  independently into each version's bytecode.
 - `packages/host_api`: interface shared by the host and modules.
 - `packages/feature_hello`: first bytecode module.
 - `packages/feature_math`: second bytecode module.
 - `packages/feature_widget`: bytecode-defined Flutter Widget module.
 - `packages/dynamic_modules`: loader API vendored from the pinned Dart SDK.
-- `dynamic_interface_mini_app.yaml`: host contract used by the MVP.
+- `dynamic_interface_mini_app.yaml`: narrow host contract used by the MVP; its
+  Material facade exports only the classes the hello pages use.
 - `dynamic_interface.yaml`: original logic/Widget experiment contract.
 - `dynamic_interface_material_no_icons.yaml`: complete Material exports through
   a facade that hides `Icons`.
@@ -45,6 +53,8 @@ The checked-in MVP proves these behaviors on an iOS Simulator:
 - `dynamic_interface_narrow.yaml`: only the Material classes and members used
   by the current Widget module.
 - `tool/build_bytecode.sh`: host kernel and module bytecode compiler.
+- `tool/mini_app_mvp_config.sh`: single source for versions, build IDs, library
+  prefixes, module files, and the development signing key.
 - `tool/build_mini_app_repository.dart`: creates and verifies the `.fmp` files
   and release catalog.
 - `tool/serve_mini_app_repository.dart`: loopback package server with development
@@ -65,8 +75,9 @@ The script restores the pinned DDM Engine, runs analysis and all protocol/runtim
 tests, compiles both uniquely prefixed modules, creates and verifies both `.fmp`
 files, exercises the local release server, builds Runner.app, then launches an
 available Simulator twice. The first launch must log the online
-v1 → v2 → v1 result; after the server is stopped, the second launch must log an
-offline cache hit.
+v1 → v2 → v1 result after four mounted route round trips; after the server is
+stopped, the second launch must mount v1 from the offline cache and complete
+another route round trip.
 
 Set `SIMULATOR_ID=<udid>` to choose a Simulator. Otherwise an already booted
 device is preferred, followed by the first available device.
@@ -111,20 +122,29 @@ build script verifies that Runner.app uses the active DDM Flutter.framework.
 The acceptance script additionally verifies that the downloaded mini-app code
 is absent from the app bundle.
 
+`build_bytecode.sh` computes `build/mini_app_runtime_id` as a SHA-256
+compatibility fingerprint. Its descriptor includes the Flutter and Dart
+revisions, DDM Engine binary, platform dill, host dill, dynamic interface,
+compiler snapshots, package configuration, build mode, and host API version.
+The same generated value is written into release/package metadata and compiled
+into the host; a caller-supplied mismatching runtime ID is rejected.
+
 ## Security boundary
 
 This is a first-party MVP on one root isolate, not a third-party sandbox. The
-`DevHmacManifestSigner` uses a symmetric development key that is also present in
-the host; it only demonstrates the signed-manifest protocol. Production must
-replace it with asymmetric verification and keep the private signing key
-outside the app. The local publish/rollback endpoint binds only to loopback and
-is development tooling.
+`DevHmacManifestSigner` implements the separate build-side `ManifestSigner` and
+host-side `ManifestVerifier` contracts with one symmetric development key. It
+only demonstrates the signed-manifest protocol. Production must provide an
+asymmetric verifier in the host and keep the private signer outside the app.
+The local publish/rollback endpoint binds only to loopback and is development
+tooling.
 
 ## Earlier DDM experiments
 
 The original logic, stateful Widget, dynamic-interface, and Release size
-experiments remain in the workspace and are still compiled by
-`tool/build_bytecode.sh`.
+experiments remain in the workspace. The MVP build excludes their broader host
+API by default; set `BUILD_LEGACY_DDM_EXPERIMENTS=true` together with the
+appropriate legacy `DYNAMIC_INTERFACE` when rebuilding those bytecode assets.
 
 ### Dynamic Flutter Widget
 

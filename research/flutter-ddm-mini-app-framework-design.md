@@ -635,11 +635,13 @@ page.firstFrame
 
 - `mini_app_protocol`：canonical manifest、逐 payload SHA-256、开发签名、ZIP `.fmp` Builder 与带解压上限的 Verifier；
 - `mini_app_sdk`：Registrar、PageFactory、PageContext、Navigator 和 Assets；
-- `mini_app_runtime`：HTTP catalog/transport、release 与 package 原子缓存、single-flight、`MiniAppManager`、事务注册和版本锁定 session；
-- hello v1/v2：两个真实动态 Flutter 页面模块，各自使用唯一 library URI prefix；
+- `mini_app_runtime`：HTTP catalog/transport、版本化 release 与 package 原子缓存、single-flight、`MiniAppManager`、事务注册和版本锁定 session；候选 release 只在包校验、DDM 加载和注册全部成功后晋升为离线稳定版本；
+- hello v1/v2：两个真实动态 Flutter 页面模块，各自使用唯一 library URI prefix，并把公共页面实现复用为源码依赖、分别编入各自 bytecode；
 - loopback repository：提供包下载、活动版本切换和回退；
-- Flutter 宿主：`miniapp://hello/home` GatePage、真实 `loadModuleFromBytes` adapter、动态 `/home → /detail` 路由与资源读取。
+- Flutter 宿主：`miniapp://hello/home` GatePage、真实 `loadModuleFromBytes` adapter、动态 `/home → /detail` 路由与资源读取；可安全判定为“尚未进入 VM”的加载错误会清除失败 Future 并允许重试；
+- 构建链：版本、build ID、module 文件和 library prefix 来自单一配置；`runtimeId` 是 Engine、Dart、platform dill、host dill、dynamic interface、编译器与编译配置共同形成的 SHA-256 兼容性指纹；
+- 宿主接口：小程序只开放 `mini_app_sdk`、Dart 基础库和精确 `show` 白名单的 Material facade，不再携带旧 DDM 实验的 `host_api`。
 
-真实 DDM Simulator 验收已经证明：新进程首次通过 HTTP 下载 v1；同一进程随后加载 v2 时，旧 v1 session 仍能构建自己的 `/detail`；回退后新 session 重新使用 v1；停止 server 并重启 App 后，可从磁盘缓存恢复 release 和 `.fmp`。验收同时检查 hello bytecode 和 `.fmp` 没有被打入 Runner.app。
+真实 DDM Simulator 验收已经证明：新进程首次通过 HTTP 下载并实际挂载 v1 Widget；动态 `/home` 通过 `MiniAppNavigator` push `/detail`，动态详情页再 pop；同一进程随后加载 v2 时，旧 v1 session 仍能完成自己的真实详情页往返；回退后新 session 重新使用 v1；停止 server 并重启 App 后，可从磁盘缓存恢复 release 和 `.fmp`、挂载页面并再次完成路由往返。验收同时检查 hello bytecode 和 `.fmp` 没有被打入 Runner.app。
 
-MVP 有两项有意保留的开发约束：PageFactory 在纯 Dart SDK 中返回 `Object`，Flutter 宿主在展示 seam 强制校验为 `Widget`；`DevHmacManifestSigner` 只演示签名协议，生产实现必须替换为私钥不进入客户端的非对称签名。
+MVP 有两项有意保留的开发约束：PageFactory 在纯 Dart SDK 中返回 `Object`，Flutter 宿主在展示 seam 强制校验为 `Widget`；`DevHmacManifestSigner` 同时实现彼此分离的构建端 `ManifestSigner` 与宿主端 `ManifestVerifier`，只演示签名协议，生产宿主必须替换为只含公钥的非对称验签实现。

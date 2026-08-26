@@ -18,6 +18,9 @@ final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
   final Duration timeout;
 
   @override
+  Future<void> promote(MiniAppRelease release) async {}
+
+  @override
   Future<MiniAppRelease> resolve(String appId, String runtimeId) async {
     final metadataUri = baseUri.resolve(
       'releases/${Uri.encodeComponent(appId)}.json',

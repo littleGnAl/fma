@@ -85,11 +85,11 @@ final class MiniAppPackageBuilder {
 
 final class MiniAppPackageVerifier {
   const MiniAppPackageVerifier({
-    required this.signer,
+    required this.verifier,
     required this.expectedRuntimeId,
   });
 
-  final ManifestSigner signer;
+  final ManifestVerifier verifier;
   final String expectedRuntimeId;
 
   static const _maximumEntryCount = 1024;
@@ -169,7 +169,7 @@ final class MiniAppPackageVerifier {
         'manifest.json and manifest.sig are required.',
       );
     }
-    if (!signer.verify(manifestBytes, signature)) {
+    if (!verifier.verify(manifestBytes, signature)) {
       throw const MiniAppPackageException(
         MiniAppPackageError.integrityFailed,
         'Manifest signature is invalid.',

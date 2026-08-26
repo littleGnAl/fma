@@ -5,16 +5,15 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 DEMO_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
+source "$SCRIPT_DIR/mini_app_mvp_config.sh"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
 INTERFACE="${DYNAMIC_INTERFACE:-$DEMO_ROOT/dynamic_interface_mini_app.yaml}"
 MINI_APP_BASE_URL="${MINI_APP_BASE_URL:-http://127.0.0.1:8088/}"
-MINI_APP_RUNTIME_ID="${MINI_APP_RUNTIME_ID:-ios-simulator-debug-ddm-mvp-v1}"
-MINI_APP_DEV_SIGNING_KEY="${MINI_APP_DEV_SIGNING_KEY:-local-ddm-mvp-signing-key}"
+REQUESTED_MINI_APP_RUNTIME_ID="${MINI_APP_RUNTIME_ID:-}"
 MINI_APP_AUTORUN_SMOKE="${MINI_APP_AUTORUN_SMOKE:-false}"
 MINI_APP_SMOKE_RUN_ID="${MINI_APP_SMOKE_RUN_ID:-}"
 export FLUTTER_ROOT
-export MINI_APP_RUNTIME_ID
 export MINI_APP_DEV_SIGNING_KEY
 
 [[ -x "$FLUTTER_WRAPPER" ]] || {
@@ -38,6 +37,19 @@ if [[ "${SKIP_DDM_BYTECODE_BUILD:-false}" != true ]]; then
   "$SCRIPT_DIR/build_bytecode.sh"
 fi
 
+RUNTIME_ID_FILE="$DEMO_ROOT/build/mini_app_runtime_id"
+[[ -f "$RUNTIME_ID_FILE" ]] || {
+  echo "error: runtime compatibility ID not found: $RUNTIME_ID_FILE" >&2
+  exit 1
+}
+MINI_APP_RUNTIME_ID="$(<"$RUNTIME_ID_FILE")"
+if [[ -n "$REQUESTED_MINI_APP_RUNTIME_ID" && \
+      "$REQUESTED_MINI_APP_RUNTIME_ID" != "$MINI_APP_RUNTIME_ID" ]]; then
+  echo "error: requested runtime ID does not match generated compatibility ID" >&2
+  exit 1
+fi
+export MINI_APP_RUNTIME_ID
+
 "$FLUTTER_WRAPPER" flutter build ios \
   --debug \
   --simulator \
@@ -47,6 +59,8 @@ fi
   "--dart-define=MINI_APP_DEV_SIGNING_KEY=$MINI_APP_DEV_SIGNING_KEY" \
   "--dart-define=MINI_APP_AUTORUN_SMOKE=$MINI_APP_AUTORUN_SMOKE" \
   "--dart-define=MINI_APP_SMOKE_RUN_ID=$MINI_APP_SMOKE_RUN_ID" \
+  "--dart-define=MINI_APP_HELLO_V1_VERSION=$MINI_APP_HELLO_V1_VERSION" \
+  "--dart-define=MINI_APP_HELLO_V2_VERSION=$MINI_APP_HELLO_V2_VERSION" \
   "--extra-front-end-options=--dynamic-interface=$INTERFACE"
 
 APP_BUNDLE="$DEMO_ROOT/app/build/ios/iphonesimulator/Runner.app"

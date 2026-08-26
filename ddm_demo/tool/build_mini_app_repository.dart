@@ -4,9 +4,6 @@ import 'dart:typed_data';
 
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 
-const _defaultRuntimeId = 'ios-simulator-debug-ddm-mvp-v1';
-const _defaultSigningKey = 'local-ddm-mvp-signing-key';
-
 void main() {
   final demoRoot = File.fromUri(Platform.script).parent.parent;
   final moduleRoot = Directory('${demoRoot.path}/build/mini_app_modules');
@@ -15,26 +12,30 @@ void main() {
     ..createSync(recursive: true);
   final releaseDirectory = Directory('${repository.path}/releases')
     ..createSync(recursive: true);
-  final runtimeId =
-      Platform.environment['MINI_APP_RUNTIME_ID'] ?? _defaultRuntimeId;
+  final runtimeId = _requiredEnvironment('MINI_APP_RUNTIME_ID');
+  if (!runtimeId.startsWith('sha256:') || runtimeId.length != 71) {
+    throw StateError('MINI_APP_RUNTIME_ID must be a SHA-256 fingerprint.');
+  }
   final signingKey = utf8.encode(
-    Platform.environment['MINI_APP_DEV_SIGNING_KEY'] ?? _defaultSigningKey,
+    _requiredEnvironment('MINI_APP_DEV_SIGNING_KEY'),
   );
   final signer = DevHmacManifestSigner(signingKey);
 
   final releases = <String, Object?>{};
-  for (final specification in const <_VersionSpecification>[
+  for (final specification in <_VersionSpecification>[
     _VersionSpecification(
-      version: '1.0.0',
-      buildId: 'mvp.1',
-      moduleFileName: 'hello_v1.bytecode',
-      assetMessage: 'Packaged asset from hello v1',
+      version: _requiredEnvironment('MINI_APP_HELLO_V1_VERSION'),
+      buildId: _requiredEnvironment('MINI_APP_HELLO_V1_BUILD_ID'),
+      moduleFileName: _requiredEnvironment('MINI_APP_HELLO_V1_MODULE_FILE'),
+      assetMessage: _requiredEnvironment('MINI_APP_HELLO_V1_ASSET_MESSAGE'),
+      libraryPrefix: _requiredEnvironment('MINI_APP_HELLO_V1_LIBRARY_PREFIX'),
     ),
     _VersionSpecification(
-      version: '2.0.0',
-      buildId: 'mvp.2',
-      moduleFileName: 'hello_v2.bytecode',
-      assetMessage: 'Packaged asset from hello v2',
+      version: _requiredEnvironment('MINI_APP_HELLO_V2_VERSION'),
+      buildId: _requiredEnvironment('MINI_APP_HELLO_V2_BUILD_ID'),
+      moduleFileName: _requiredEnvironment('MINI_APP_HELLO_V2_MODULE_FILE'),
+      assetMessage: _requiredEnvironment('MINI_APP_HELLO_V2_ASSET_MESSAGE'),
+      libraryPrefix: _requiredEnvironment('MINI_APP_HELLO_V2_LIBRARY_PREFIX'),
     ),
   ]) {
     final bytecodeFile = File(
@@ -52,16 +53,16 @@ void main() {
       version: specification.version,
       buildId: specification.buildId,
       runtimeId: runtimeId,
-      hostApiVersion: 1,
+      hostApiVersion: int.parse(
+        _requiredEnvironment('MINI_APP_HOST_API_VERSION'),
+      ),
       entryRoute: '/home',
       modules: <String, MiniAppModuleManifest>{
         'main': MiniAppModuleManifest(
           file: 'modules/main.bytecode',
           sha256: '',
           size: 0,
-          libraryPrefix:
-              'miniapp/hello/${specification.version}/'
-              '${specification.buildId}',
+          libraryPrefix: specification.libraryPrefix,
         ),
       },
       routes: const <String, String>{'/home': 'main', '/detail': 'main'},
@@ -80,7 +81,7 @@ void main() {
     );
     final packageHash = sha256Hex(packageBytes);
     MiniAppPackageVerifier(
-      signer: signer,
+      verifier: signer,
       expectedRuntimeId: runtimeId,
     ).verify(packageBytes, expectedPackageSha256: packageHash);
 
@@ -100,7 +101,7 @@ void main() {
   final versionsDocument = <String, Object?>{
     'schemaVersion': 1,
     'appId': 'hello',
-    'initialActiveVersion': '1.0.0',
+    'initialActiveVersion': _requiredEnvironment('MINI_APP_HELLO_V1_VERSION'),
     'releases': releases,
   };
   File('${releaseDirectory.path}/hello.versions.json')
@@ -114,10 +115,20 @@ final class _VersionSpecification {
     required this.buildId,
     required this.moduleFileName,
     required this.assetMessage,
+    required this.libraryPrefix,
   });
 
   final String version;
   final String buildId;
   final String moduleFileName;
   final String assetMessage;
+  final String libraryPrefix;
+}
+
+String _requiredEnvironment(String name) {
+  final value = Platform.environment[name];
+  if (value == null || value.isEmpty) {
+    throw StateError('$name is required. Run tool/build_bytecode.sh.');
+  }
+  return value;
 }

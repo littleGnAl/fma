@@ -24,7 +24,7 @@ void main() {
           transport: transport,
           store: _MemoryPackageStore(),
           verifier: MiniAppPackageVerifier(
-            signer: DevHmacManifestSigner(fixture.signingKey),
+            verifier: DevHmacManifestSigner(fixture.signingKey),
             expectedRuntimeId: fixture.runtimeId,
           ),
         ),
@@ -59,6 +59,110 @@ void main() {
     },
   );
 
+  test(
+    'a loaded definition survives package cache deletion in the same process',
+    () async {
+      final fixture = _RuntimeFixture.create();
+      final transport = _MapTransport(<Uri, Uint8List>{
+        fixture.v1.release.packageUri: fixture.v1.packageBytes,
+      });
+      final store = _MemoryPackageStore();
+      final ddmRuntime = _FakeDdmRuntime();
+      final manager = MiniAppManager(
+        runtimeId: fixture.runtimeId,
+        catalog: _MutableCatalog(fixture.v1.release),
+        packageManager: MiniAppPackageManager(
+          transport: transport,
+          store: store,
+          verifier: MiniAppPackageVerifier(
+            verifier: DevHmacManifestSigner(fixture.signingKey),
+            expectedRuntimeId: fixture.runtimeId,
+          ),
+        ),
+        ddmRuntime: ddmRuntime,
+      );
+
+      await manager.open(
+        MiniAppLocation.parse('miniapp://hello/home'),
+        navigator: _RecordingNavigator(),
+      );
+      store.packages.clear();
+      transport.packages.clear();
+
+      final reopened = await manager.open(
+        MiniAppLocation.parse('miniapp://hello/detail'),
+        navigator: _RecordingNavigator(),
+      );
+
+      expect(reopened.page, 'v1:/detail:');
+      expect(ddmRuntime.loadCountFor(1), 1);
+    },
+  );
+
+  test('a candidate is promoted only after package load succeeds', () async {
+    final fixture = _RuntimeFixture.create();
+    final catalog = _MutableCatalog(fixture.v1.release);
+    final manager = MiniAppManager(
+      runtimeId: fixture.runtimeId,
+      catalog: catalog,
+      packageManager: MiniAppPackageManager(
+        transport: _MapTransport(<Uri, Uint8List>{
+          fixture.v1.release.packageUri: fixture.v1.packageBytes,
+        }),
+        store: _MemoryPackageStore(),
+        verifier: MiniAppPackageVerifier(
+          verifier: DevHmacManifestSigner(fixture.signingKey),
+          expectedRuntimeId: fixture.runtimeId,
+        ),
+      ),
+      ddmRuntime: _FakeDdmRuntime(),
+    );
+
+    await manager.open(
+      MiniAppLocation.parse('miniapp://hello/home'),
+      navigator: _RecordingNavigator(),
+    );
+    catalog.activeRelease = fixture.v2.release;
+    await expectLater(
+      manager.open(
+        MiniAppLocation.parse('miniapp://hello/home'),
+        navigator: _RecordingNavigator(),
+      ),
+      throwsStateError,
+    );
+
+    expect(catalog.promoted, <MiniAppRelease>[fixture.v1.release]);
+  });
+
+  test('a DDM failure before VM entry can be retried', () async {
+    final fixture = _RuntimeFixture.create();
+    final ddmRuntime = _RetryableDdmRuntime();
+    final manager = MiniAppManager(
+      runtimeId: fixture.runtimeId,
+      catalog: _MutableCatalog(fixture.v1.release),
+      packageManager: MiniAppPackageManager(
+        transport: _MapTransport(<Uri, Uint8List>{
+          fixture.v1.release.packageUri: fixture.v1.packageBytes,
+        }),
+        store: _MemoryPackageStore(),
+        verifier: MiniAppPackageVerifier(
+          verifier: DevHmacManifestSigner(fixture.signingKey),
+          expectedRuntimeId: fixture.runtimeId,
+        ),
+      ),
+      ddmRuntime: ddmRuntime,
+    );
+
+    Future<MiniAppOpenResult> open() => manager.open(
+      MiniAppLocation.parse('miniapp://hello/home'),
+      navigator: _RecordingNavigator(),
+    );
+
+    await expectLater(open(), throwsA(isA<MiniAppDdmLoadException>()));
+    expect((await open()).page, 'retried:/home');
+    expect(ddmRuntime.loadCount, 2);
+  });
+
   test('an incomplete registration is rejected and not loaded again', () async {
     final fixture = _RuntimeFixture.create();
     final ddmRuntime = _IncompleteDdmRuntime();
@@ -71,7 +175,7 @@ void main() {
         }),
         store: _MemoryPackageStore(),
         verifier: MiniAppPackageVerifier(
-          signer: DevHmacManifestSigner(fixture.signingKey),
+          verifier: DevHmacManifestSigner(fixture.signingKey),
           expectedRuntimeId: fixture.runtimeId,
         ),
       ),
@@ -93,6 +197,12 @@ final class _MutableCatalog implements MiniAppReleaseCatalog {
   _MutableCatalog(this.activeRelease);
 
   MiniAppRelease activeRelease;
+  final promoted = <MiniAppRelease>[];
+
+  @override
+  Future<void> promote(MiniAppRelease release) async {
+    promoted.add(release);
+  }
 
   @override
   Future<MiniAppRelease> resolve(String appId, String runtimeId) async {
@@ -161,6 +271,26 @@ final class _IncompleteDdmRuntime implements MiniAppDdmRuntime {
     loadCount += 1;
     return (MiniAppRegistrar registrar) {
       registrar.registerPage('/home', (context) => 'incomplete');
+    };
+  }
+}
+
+final class _RetryableDdmRuntime implements MiniAppDdmRuntime {
+  var loadCount = 0;
+
+  @override
+  Future<Object?> load(Uint8List bytecode) async {
+    loadCount += 1;
+    if (loadCount == 1) {
+      throw const MiniAppDdmLoadException(
+        state: MiniAppDdmLoadState.notEnteredVm,
+        message: 'Synthetic pre-VM failure.',
+      );
+    }
+    return (MiniAppRegistrar registrar) {
+      for (final path in <String>['/home', '/detail']) {
+        registrar.registerPage(path, (context) => 'retried:$path');
+      }
     };
   }
 }

@@ -2,7 +2,9 @@ import 'package:crypto/crypto.dart';
 
 abstract interface class ManifestSigner {
   List<int> sign(List<int> manifestBytes);
+}
 
+abstract interface class ManifestVerifier {
   bool verify(List<int> manifestBytes, List<int> signature);
 }
 
@@ -10,7 +12,7 @@ abstract interface class ManifestSigner {
 ///
 /// Production packages should use an asymmetric signer whose private key never
 /// ships in the host application.
-final class DevHmacManifestSigner implements ManifestSigner {
+final class DevHmacManifestSigner implements ManifestSigner, ManifestVerifier {
   DevHmacManifestSigner(List<int> key) : _key = List<int>.unmodifiable(key);
 
   final List<int> _key;

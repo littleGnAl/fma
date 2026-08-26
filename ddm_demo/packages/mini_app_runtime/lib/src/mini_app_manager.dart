@@ -10,10 +10,24 @@ import 'release.dart';
 
 abstract interface class MiniAppReleaseCatalog {
   Future<MiniAppRelease> resolve(String appId, String runtimeId);
+
+  Future<void> promote(MiniAppRelease release);
 }
 
 abstract interface class MiniAppDdmRuntime {
   Future<Object?> load(Uint8List bytecode);
+}
+
+enum MiniAppDdmLoadState { notEnteredVm, mayHaveEnteredVm }
+
+final class MiniAppDdmLoadException implements Exception {
+  const MiniAppDdmLoadException({required this.state, required this.message});
+
+  final MiniAppDdmLoadState state;
+  final String message;
+
+  @override
+  String toString() => 'MiniAppDdmLoadException($state): $message';
 }
 
 final class MiniAppManager {
@@ -38,14 +52,26 @@ final class MiniAppManager {
   }) async {
     final release = await catalog.resolve(location.appId, runtimeId);
     _validateRelease(location, release);
-    final package = await packageManager.prepare(release);
-    _validatePackageMatchesRelease(package.manifest, release);
-
-    final definitionFuture = _loadedDefinitions.putIfAbsent(
-      release.cacheKey,
-      () => _loadDefinition(package),
-    );
-    final definition = await definitionFuture;
+    var definitionFuture = _loadedDefinitions[release.cacheKey];
+    if (definitionFuture == null) {
+      final package = await packageManager.prepare(release);
+      _validatePackageMatchesRelease(package.manifest, release);
+      definitionFuture = _loadedDefinitions.putIfAbsent(
+        release.cacheKey,
+        () => _loadDefinition(package),
+      );
+    }
+    final _LoadedMiniAppDefinition definition;
+    try {
+      definition = await definitionFuture;
+    } on MiniAppDdmLoadException catch (error) {
+      if (error.state == MiniAppDdmLoadState.notEnteredVm &&
+          identical(_loadedDefinitions[release.cacheKey], definitionFuture)) {
+        _loadedDefinitions.remove(release.cacheKey);
+      }
+      rethrow;
+    }
+    await catalog.promote(release);
     final session = MiniAppSession._(
       definition: definition,
       navigator: navigator,

@@ -1,18 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 import 'package:path/path.dart' as path;
 
+import 'atomic_file_io.dart';
 import 'package_manager.dart';
 
 final class FileMiniAppPackageStore implements MiniAppPackageStore {
   FileMiniAppPackageStore(this.rootDirectory);
 
   final Directory rootDirectory;
-  final Random _random = Random.secure();
 
   @override
   Future<Uint8List?> read(String cacheKey) async {
@@ -25,20 +24,7 @@ final class FileMiniAppPackageStore implements MiniAppPackageStore {
 
   @override
   Future<void> installAtomically(String cacheKey, Uint8List bytes) async {
-    await rootDirectory.create(recursive: true);
-    final destination = _packageFile(cacheKey);
-    final temporary = File(
-      '${destination.path}.part-${pid}-${DateTime.now().microsecondsSinceEpoch}-'
-      '${_random.nextInt(1 << 32)}',
-    );
-    try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(destination.path);
-    } finally {
-      if (await temporary.exists()) {
-        await temporary.delete();
-      }
-    }
+    await writeBytesAtomically(_packageFile(cacheKey), bytes);
   }
 
   File _packageFile(String cacheKey) {

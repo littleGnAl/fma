@@ -7,6 +7,8 @@ import 'release.dart';
 abstract interface class MiniAppReleaseStore {
   Future<MiniAppRelease?> read(String appId, String runtimeId);
 
+  Future<MiniAppRelease?> readVersion(String cacheKey);
+
   Future<void> write(MiniAppRelease release);
 }
 
@@ -29,9 +31,11 @@ final class CachingMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
     } on TimeoutException catch (error, stackTrace) {
       return _readFallback(appId, runtimeId, error, stackTrace);
     }
-    await store.write(release);
     return release;
   }
+
+  @override
+  Future<void> promote(MiniAppRelease release) => store.write(release);
 
   Future<MiniAppRelease> _readFallback(
     String appId,

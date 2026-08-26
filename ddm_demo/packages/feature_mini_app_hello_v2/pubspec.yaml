@@ -8,5 +8,4 @@ environment:
 resolution: workspace
 
 dependencies:
-  host_api: any
-  mini_app_sdk: any
+  feature_mini_app_hello_shared: any

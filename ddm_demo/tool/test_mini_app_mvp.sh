@@ -8,6 +8,7 @@ WORKSPACE_ROOT="$(cd "$DEMO_ROOT/.." >/dev/null 2>&1 && pwd)"
 DART="$WORKSPACE_ROOT/flutter/bin/cache/dart-sdk/bin/dart"
 DDM_WRAPPER="$WORKSPACE_ROOT/use_ios_ddm.sh"
 REPOSITORY="$DEMO_ROOT/build/mini_app_repository"
+source "$SCRIPT_DIR/mini_app_mvp_config.sh"
 
 export PUB_HOSTED_URL="${PUB_HOSTED_URL:-https://pub.flutter-io.cn}"
 
@@ -25,7 +26,21 @@ done
 
 "$SCRIPT_DIR/build_bytecode.sh"
 
-for version in 1.0.0 2.0.0; do
+RUNTIME_ID="$(<"$DEMO_ROOT/build/mini_app_runtime_id")"
+[[ "$RUNTIME_ID" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+  echo "error: generated runtime ID is not a SHA-256 fingerprint" >&2
+  exit 1
+}
+EXPECTED_RUNTIME_ID="sha256:$(
+  shasum -a 256 "$DEMO_ROOT/build/mini_app_runtime_compatibility.txt" |
+    awk '{print $1}'
+)"
+[[ "$RUNTIME_ID" == "$EXPECTED_RUNTIME_ID" ]] || {
+  echo "error: runtime ID does not match its compatibility descriptor" >&2
+  exit 1
+}
+
+for version in "$MINI_APP_HELLO_V1_VERSION" "$MINI_APP_HELLO_V2_VERSION"; do
   package="$REPOSITORY/packages/hello-$version.fmp"
   [[ -f "$package" ]] || {
     echo "error: mini-app package was not generated: $package" >&2
@@ -80,17 +95,21 @@ release_metadata() {
 }
 
 RELEASE_METADATA="$(release_metadata)"
-grep -Fq '"version":"1.0.0"' <<<"$RELEASE_METADATA"
+grep -Fq "\"version\":\"$MINI_APP_HELLO_V1_VERSION\"" \
+  <<<"$RELEASE_METADATA"
+grep -Fq "\"runtimeId\":\"$RUNTIME_ID\"" <<<"$RELEASE_METADATA"
 curl -fsS -X POST \
-  "http://127.0.0.1:$SERVER_PORT/_admin/hello/active?version=2.0.0" \
+  "http://127.0.0.1:$SERVER_PORT/_admin/hello/active?version=$MINI_APP_HELLO_V2_VERSION" \
   >/dev/null
 RELEASE_METADATA="$(release_metadata)"
-grep -Fq '"version":"2.0.0"' <<<"$RELEASE_METADATA"
+grep -Fq "\"version\":\"$MINI_APP_HELLO_V2_VERSION\"" \
+  <<<"$RELEASE_METADATA"
 curl -fsS -X POST \
-  "http://127.0.0.1:$SERVER_PORT/_admin/hello/active?version=1.0.0" \
+  "http://127.0.0.1:$SERVER_PORT/_admin/hello/active?version=$MINI_APP_HELLO_V1_VERSION" \
   >/dev/null
 RELEASE_METADATA="$(release_metadata)"
-grep -Fq '"version":"1.0.0"' <<<"$RELEASE_METADATA"
+grep -Fq "\"version\":\"$MINI_APP_HELLO_V1_VERSION\"" \
+  <<<"$RELEASE_METADATA"
 
 SMOKE_RUN_ID="mvp-$(date +%s)-$$"
 MINI_APP_BASE_URL="http://127.0.0.1:$SERVER_PORT/" \

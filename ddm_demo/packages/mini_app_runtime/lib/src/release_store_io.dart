@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 import 'package:path/path.dart' as path;
 
+import 'atomic_file_io.dart';
 import 'release.dart';
 import 'release_cache.dart';
 
@@ -12,11 +12,33 @@ final class FileMiniAppReleaseStore implements MiniAppReleaseStore {
   FileMiniAppReleaseStore(this.rootDirectory);
 
   final Directory rootDirectory;
-  final Random _random = Random.secure();
 
   @override
   Future<MiniAppRelease?> read(String appId, String runtimeId) async {
-    final file = _releaseFile(appId, runtimeId);
+    final file = _activeReleaseFile(appId, runtimeId);
+    return _readRelease(
+      file,
+      expectedAppId: appId,
+      expectedRuntimeId: runtimeId,
+    );
+  }
+
+  @override
+  Future<MiniAppRelease?> readVersion(String cacheKey) async {
+    final release = await _readRelease(_versionFile(cacheKey));
+    if (release != null && release.cacheKey != cacheKey) {
+      throw const FormatException(
+        'Cached version key does not match release content.',
+      );
+    }
+    return release;
+  }
+
+  Future<MiniAppRelease?> _readRelease(
+    File file, {
+    String? expectedAppId,
+    String? expectedRuntimeId,
+  }) async {
     if (!await file.exists()) {
       return null;
     }
@@ -33,7 +55,8 @@ final class FileMiniAppReleaseStore implements MiniAppReleaseStore {
       packageSha256: _requiredString(decoded, 'packageSha256'),
       packageSize: _requiredInt(decoded, 'packageSize'),
     );
-    if (release.appId != appId || release.runtimeId != runtimeId) {
+    if ((expectedAppId != null && release.appId != expectedAppId) ||
+        (expectedRuntimeId != null && release.runtimeId != expectedRuntimeId)) {
       throw const FormatException('Cached release key does not match content.');
     }
     return release;
@@ -41,34 +64,32 @@ final class FileMiniAppReleaseStore implements MiniAppReleaseStore {
 
   @override
   Future<void> write(MiniAppRelease release) async {
-    await rootDirectory.create(recursive: true);
-    final destination = _releaseFile(release.appId, release.runtimeId);
-    final temporary = File(
-      '${destination.path}.part-${pid}-${DateTime.now().microsecondsSinceEpoch}-'
-      '${_random.nextInt(1 << 32)}',
+    final content = utf8.encode(
+      jsonEncode(<String, Object?>{
+        'appId': release.appId,
+        'version': release.version,
+        'buildId': release.buildId,
+        'runtimeId': release.runtimeId,
+        'packageUri': release.packageUri.toString(),
+        'packageSha256': release.packageSha256,
+        'packageSize': release.packageSize,
+      }),
     );
-    final content = jsonEncode(<String, Object?>{
-      'appId': release.appId,
-      'version': release.version,
-      'buildId': release.buildId,
-      'runtimeId': release.runtimeId,
-      'packageUri': release.packageUri.toString(),
-      'packageSha256': release.packageSha256,
-      'packageSize': release.packageSize,
-    });
-    try {
-      await temporary.writeAsString(content, flush: true);
-      await temporary.rename(destination.path);
-    } finally {
-      if (await temporary.exists()) {
-        await temporary.delete();
-      }
-    }
+    await writeBytesAtomically(_versionFile(release.cacheKey), content);
+    await writeBytesAtomically(
+      _activeReleaseFile(release.appId, release.runtimeId),
+      content,
+    );
   }
 
-  File _releaseFile(String appId, String runtimeId) {
+  File _activeReleaseFile(String appId, String runtimeId) {
     final keyHash = sha256Hex(utf8.encode('$runtimeId/$appId'));
-    return File(path.join(rootDirectory.path, '$keyHash.json'));
+    return File(path.join(rootDirectory.path, 'active', '$keyHash.json'));
+  }
+
+  File _versionFile(String cacheKey) {
+    final keyHash = sha256Hex(utf8.encode(cacheKey));
+    return File(path.join(rootDirectory.path, 'versions', '$keyHash.json'));
   }
 }
 

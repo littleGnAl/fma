@@ -11,6 +11,7 @@ workspace:
   - packages/feature_math
   - packages/feature_mini_app_hello_v1
   - packages/feature_mini_app_hello_v2
+  - packages/feature_mini_app_hello_shared
   - packages/feature_widget
   - packages/host_api
   - packages/mini_app_protocol
