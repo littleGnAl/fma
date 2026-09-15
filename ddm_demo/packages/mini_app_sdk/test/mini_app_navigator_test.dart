@@ -11,6 +11,138 @@ import 'support/test_app.dart';
 import 'support/test_host.dart';
 
 void main() {
+  testWidgets(
+    'external URI navigation preserves root routes and rejects ambiguous queries',
+    (tester) async {
+      final location = MiniAppLocation.parse('miniapp://hello/?id=42');
+      final fixture = PackageFixture();
+      final manager = fixture.manager(
+        TestDdmRuntime()..entrypoint = (MiniAppScope scope) => TestApp(scope),
+      );
+      final navigator = await pumpHost(tester, manager);
+      final result = navigator.push(
+        location.path,
+        appId: location.appId,
+        args: location.query,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('hello:1.0.0:{id: 42}'), findsOneWidget);
+      expect(() => location.query['id'] = 'changed', throwsUnsupportedError);
+      expect(
+        () => MiniAppLocation.parse('miniapp://hello/home?id=1&id=2'),
+        throwsA(
+          isA<MiniAppException>().having(
+            (e) => e.code,
+            'code',
+            MiniAppErrorCode.invalidArguments,
+          ),
+        ),
+      );
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await result;
+      await closeHost(tester, manager);
+    },
+  );
+
+  testWidgets(
+    'removing the invoking Widget cancels preparation and unblocks the queue',
+    (tester) async {
+      final fixture = PackageFixture(appId: 'slow');
+      fixture.add(PackageFixture(appId: 'cached', bytecodeId: 2));
+      final manager = fixture.manager(
+        TestDdmRuntime()..entrypoint = (MiniAppScope scope) => TestApp(scope),
+      );
+      await manager.prefetch('cached');
+      final download = Completer<void>();
+      fixture.transport.beforeDownload = () => download.future;
+      final showCaller = ValueNotifier(true);
+      late MiniAppNavigator caller;
+      late MiniAppNavigator host;
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: key,
+          builder: (context, child) =>
+              MiniAppHost(manager: manager, navigatorKey: key, child: child!),
+          home: Builder(
+            builder: (context) {
+              host = MiniAppNavigator.of(context);
+              return ValueListenableBuilder<bool>(
+                valueListenable: showCaller,
+                builder: (_, shown, child) => shown
+                    ? Builder(
+                        builder: (context) {
+                          caller = MiniAppNavigator.of(context);
+                          return const Text('Caller');
+                        },
+                      )
+                    : const Text('Host'),
+              );
+            },
+          ),
+        ),
+      );
+      var cancelled = false;
+      final first = caller.push('/home', appId: 'slow').then((value) {
+        cancelled = true;
+        return value;
+      });
+      final second = host.push('/home', appId: 'cached');
+      await tester.pump();
+      showCaller.value = false;
+      await tester.pumpAndSettle();
+      expect(cancelled, isTrue);
+      expect(await first, isNull);
+      expect(find.text('cached:1.0.0:null'), findsOneWidget);
+      download.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('slow:1.0.0:null'), findsNothing);
+      host.pop();
+      await tester.pumpAndSettle();
+      await second;
+      await closeHost(tester, manager);
+      showCaller.dispose();
+    },
+  );
+
+  testWidgets(
+    'a background launch waits for a visible frame before pageReady',
+    (tester) async {
+      final fixture = PackageFixture();
+      final events = <MiniAppLifecycleType>[];
+      final loader = TestDdmRuntime()
+        ..entrypoint = (MiniAppScope scope) => TestApp(
+          scope,
+          onEvent: (event) {
+            events.add(event.type);
+          },
+        );
+      final manager = fixture.manager(loader);
+      final navigator = await pumpHost(tester, manager);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      final result = navigator.push('/home', appId: 'hello');
+      await tester.pumpAndSettle();
+      expect(events, isNot(contains(MiniAppLifecycleType.appShow)));
+      expect(events, isNot(contains(MiniAppLifecycleType.pageReady)));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(
+        events.where((e) => e == MiniAppLifecycleType.pageReady),
+        hasLength(1),
+      );
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await result;
+      await closeHost(tester, manager);
+    },
+  );
+
   testWidgets('splash reflects downloading and code loading stages', (
     tester,
   ) async {

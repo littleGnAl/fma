@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import 'errors.dart';
+
 final class MiniAppLocation {
   MiniAppLocation._({
     required this.appId,
@@ -8,12 +10,27 @@ final class MiniAppLocation {
   }) : query = UnmodifiableMapView(query);
 
   factory MiniAppLocation.parse(String value) {
-    final uri = Uri.parse(value);
+    final Uri uri;
+    try {
+      uri = Uri.parse(value);
+    } on FormatException catch (error) {
+      throw MiniAppException(
+        code: MiniAppErrorCode.invalidArguments,
+        message: 'Invalid mini-app location.',
+        cause: error,
+      );
+    }
     if (uri.scheme != 'miniapp' ||
         uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort ||
         !_isValidRoute(uri.path) ||
-        uri.fragment.isNotEmpty) {
-      throw FormatException('Invalid mini-app location: $value');
+        uri.hasFragment ||
+        uri.queryParametersAll.values.any((values) => values.length != 1)) {
+      throw const MiniAppException(
+        code: MiniAppErrorCode.invalidArguments,
+        message: 'Invalid mini-app location or duplicate query parameter.',
+      );
     }
     return MiniAppLocation._(
       appId: uri.host,
@@ -28,6 +45,7 @@ final class MiniAppLocation {
 }
 
 bool _isValidRoute(String path) {
+  if (path == '/') return true;
   if (!path.startsWith('/') || path.contains('\\')) {
     return false;
   }

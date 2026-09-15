@@ -40,6 +40,9 @@ class _ComponentState extends State<MiniAppComponent>
   @override
   void initState() {
     super.initState();
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -67,6 +70,8 @@ class _ComponentState extends State<MiniAppComponent>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.appId != widget.appId || oldWidget.route != widget.route) {
       _release();
+      unawaited(_prepare());
+    } else if (oldWidget.args != widget.args && _error != null) {
       unawaited(_prepare());
     } else if (oldWidget.args != widget.args && _lease != null) {
       try {
@@ -180,6 +185,7 @@ class _ComponentState extends State<MiniAppComponent>
           (ModalRoute.of(context)?.isCurrent ?? true) &&
           _builder != null,
     );
+    if (_foreground) _scheduleVisibility();
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'contracts.dart';
+import 'errors.dart';
 import 'package_manager.dart';
 import 'release.dart';
 
@@ -25,12 +26,22 @@ final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
     final metadataUri = baseUri.resolve(
       'releases/${Uri.encodeComponent(appId)}.json',
     );
-    final bytes = await _httpGet(
-      metadataUri,
-      maximumBytes: _maximumMetadataBytes,
-      accept: ContentType.json.mimeType,
-      timeout: timeout,
-    );
+    final Uint8List bytes;
+    try {
+      bytes = await _httpGet(
+        metadataUri,
+        maximumBytes: _maximumMetadataBytes,
+        accept: ContentType.json.mimeType,
+        timeout: timeout,
+      );
+    } on _HttpStatusException catch (error) {
+      if (error.statusCode != HttpStatus.notFound) rethrow;
+      throw MiniAppException(
+        code: MiniAppErrorCode.releaseNotFound,
+        message: 'No release found for $appId.',
+        cause: error,
+      );
+    }
     final Object? decoded;
     try {
       decoded = jsonDecode(utf8.decode(bytes));
@@ -54,8 +65,10 @@ final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
       packageSize: _requiredInt(active, 'packageSize'),
     );
     if (release.runtimeId != runtimeId) {
-      throw StateError(
-        'Active release targets ${release.runtimeId}, expected $runtimeId.',
+      throw MiniAppException(
+        code: MiniAppErrorCode.incompatibleRuntime,
+        message:
+            'Active release targets ${release.runtimeId}, expected $runtimeId.',
       );
     }
     return release;
@@ -97,10 +110,7 @@ Future<Uint8List> _httpGet(
     final response = await request.close().timeout(timeout);
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>().timeout(timeout);
-      throw HttpException(
-        'GET $uri returned HTTP ${response.statusCode}.',
-        uri: uri,
-      );
+      throw _HttpStatusException(response.statusCode, uri);
     }
     if (response.contentLength > maximumBytes) {
       await response.drain<void>().timeout(timeout);
@@ -119,6 +129,12 @@ Future<Uint8List> _httpGet(
   } finally {
     client.close(force: true);
   }
+}
+
+final class _HttpStatusException extends HttpException {
+  _HttpStatusException(this.statusCode, Uri uri)
+    : super('GET $uri returned HTTP $statusCode.', uri: uri);
+  final int statusCode;
 }
 
 String _requiredString(Map<String, Object?> json, String key) {

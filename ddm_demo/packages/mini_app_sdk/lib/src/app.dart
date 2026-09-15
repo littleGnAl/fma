@@ -74,41 +74,6 @@ final class MiniAppLifecycleEvent {
   final Object? args;
 }
 
-enum MiniAppErrorCode {
-  invalidArguments,
-  invalidRoute,
-  navigatorUnavailable,
-  sourceDisposed,
-  navigationDenied,
-  releaseNotFound,
-  incompatibleRuntime,
-  downloadFailed,
-  integrityFailed,
-  installFailed,
-  bytecodeLoadFailed,
-  invalidEntrypoint,
-  appInitializationFailed,
-  routeNotFound,
-  componentNotFound,
-  componentDependencyCycle,
-  assetNotFound,
-  scopeClosed,
-  capabilityDenied,
-}
-
-final class MiniAppException implements Exception {
-  const MiniAppException({
-    required this.code,
-    required this.message,
-    this.cause,
-  });
-  final MiniAppErrorCode code;
-  final String message;
-  final Object? cause;
-  @override
-  String toString() => 'MiniAppException($code): $message';
-}
-
 final class _Scope implements MiniAppScope, MiniAppAssets {
   _Scope(this.release, this.sessionId, VerifiedMiniAppPackage package)
     : _bytes = {
@@ -197,6 +162,13 @@ MiniAppException _exception(Object error, MiniAppErrorCode fallback) {
 }
 
 bool _canRetryPreparation(Object error) {
+  if (error is MiniAppException &&
+      !const {
+        MiniAppErrorCode.downloadFailed,
+        MiniAppErrorCode.installFailed,
+        MiniAppErrorCode.bytecodeLoadFailed,
+      }.contains(error.code))
+    return false;
   final cause = error is MiniAppException ? error.cause : error;
   return cause is IOException ||
       cause is TimeoutException ||

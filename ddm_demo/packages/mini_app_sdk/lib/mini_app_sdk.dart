@@ -1,3 +1,4 @@
+export 'src/runtime/errors.dart';
 export 'src/sdk.dart'
     show
         MiniApp,
@@ -10,7 +11,5 @@ export 'src/sdk.dart'
         MiniAppLifecycleEvent,
         MiniAppLifecycleType,
         MiniAppNavigator,
-        MiniAppException,
-        MiniAppErrorCode,
         MiniAppComponent,
         MiniAppComponentErrorBuilder;

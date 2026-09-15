@@ -1,4 +1,5 @@
 export 'src/runtime/http_adapters.dart';
+export 'src/runtime/errors.dart';
 export 'src/runtime/location.dart';
 export 'src/runtime/contracts.dart';
 export 'src/sdk.dart'

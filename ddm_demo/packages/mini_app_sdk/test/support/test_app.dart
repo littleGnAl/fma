@@ -11,7 +11,7 @@ class TestApp implements MiniApp {
 
   @override
   MiniPageFactory pageFactory(String route, {Object? args}) {
-    if (route != '/home' && route != '/detail') {
+    if (route != '/home' && route != '/detail' && route != '/') {
       throw const MiniAppException(
         code: MiniAppErrorCode.routeNotFound,
         message: 'Unknown page',

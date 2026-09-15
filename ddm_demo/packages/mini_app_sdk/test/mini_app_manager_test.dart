@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mini_app_sdk/mini_app_host.dart';
@@ -8,6 +12,86 @@ import 'support/test_app.dart';
 import 'support/test_host.dart';
 
 void main() {
+  test(
+    'catalog failures use SDK release and compatibility error codes',
+    () => HttpOverrides.runWithHttpOverrides(() async {
+      final fixture = PackageFixture();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var missing = true;
+      server.listen((request) async {
+        if (missing) {
+          request.response.statusCode = HttpStatus.notFound;
+        } else {
+          request.response.write(
+            jsonEncode({
+              'schemaVersion': 1,
+              'appId': 'hello',
+              'active': {
+                'version': '1.0.0',
+                'buildId': 'build',
+                'runtimeId': 'incompatible-runtime',
+                'packageUrl': '/hello.fmp',
+                'packageSha256': fixture.release.packageSha256,
+                'packageSize': fixture.release.packageSize,
+              },
+            }),
+          );
+        }
+        await request.response.close();
+      });
+      final manager = fixture.manager(
+        TestDdmRuntime(),
+        catalog: HttpMiniAppReleaseCatalog(
+          Uri.parse('http://127.0.0.1:${server.port}/'),
+        ),
+      );
+      try {
+        await expectLater(
+          manager.prefetch('hello'),
+          throwsA(
+            isA<MiniAppException>().having(
+              (e) => e.code,
+              'code',
+              MiniAppErrorCode.releaseNotFound,
+            ),
+          ),
+        );
+        missing = false;
+        await expectLater(
+          manager.prefetch('hello'),
+          throwsA(
+            isA<MiniAppException>().having(
+              (e) => e.code,
+              'code',
+              MiniAppErrorCode.incompatibleRuntime,
+            ),
+          ),
+        );
+      } finally {
+        await manager.close();
+        await server.close(force: true);
+      }
+    }, _NetworkHttpOverrides()),
+  );
+
+  test('manager close waits for its in-flight prefetch', () async {
+    final fixture = PackageFixture();
+    final download = Completer<void>();
+    fixture.transport.beforeDownload = () => download.future;
+    final manager = fixture.manager(TestDdmRuntime());
+    final prefetch = manager.prefetch('hello');
+    var closed = false;
+    final closing = manager.close().then((_) {
+      closed = true;
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(closed, isFalse);
+    download.complete();
+    await prefetch;
+    await closing;
+    expect(closed, isTrue);
+  });
+
   testWidgets('callback failures do not prevent close and scope invalidation', (
     tester,
   ) async {
@@ -246,3 +330,7 @@ class FailingCleanupApp extends TestApp {
     throw StateError('business cleanup failed');
   }
 }
+
+// Keep these loopback adapter checks independent of Flutter's Widget-test HTTP
+// override; all other tests still use injected transports.
+class _NetworkHttpOverrides extends HttpOverrides {}

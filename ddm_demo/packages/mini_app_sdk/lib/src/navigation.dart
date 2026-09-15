@@ -64,6 +64,7 @@ class _HostState extends State<MiniAppHost> {
   final _requests = <_OpenRequest<Object?>>{};
   final _routes = <_OpenRequest<Object?>>[];
   Future<void> _queue = Future<void>.value();
+  bool _checkingSources = false;
   int _nextPageId = 0;
   final _componentOwner = Object();
 
@@ -109,8 +110,25 @@ class _HostState extends State<MiniAppHost> {
     );
     source.pending.add(request);
     _requests.add(request);
+    _checkSourcesAfterFrame();
     _queue = _queue.then((_) => _open(request));
     return request.result.future;
+  }
+
+  void _checkSourcesAfterFrame() {
+    if (_checkingSources) return;
+    _checkingSources = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkingSources = false;
+      if (!mounted) return;
+      for (final request in _requests.toList()) {
+        if (!request.committed && !request.valid) request.cancel();
+      }
+      if (_requests.any((request) => !request.committed)) {
+        // Observe the next tree disposal, without requesting idle frames.
+        _checkSourcesAfterFrame();
+      }
+    });
   }
 
   Future<void> _open<T extends Object?>(_OpenRequest<T> request) async {
@@ -529,12 +547,19 @@ class _PageState extends State<_Page> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _scheduleVisibility();
+  }
+
+  void _scheduleVisibility() {
     final route = ModalRoute.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -576,6 +601,7 @@ class _PageState extends State<_Page> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     _visibility(_foreground && (ModalRoute.of(context)?.isCurrent ?? false));
+    if (_foreground) _scheduleVisibility();
   }
 
   @override

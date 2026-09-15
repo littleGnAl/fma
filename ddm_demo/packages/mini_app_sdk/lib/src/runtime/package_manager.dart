@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 
 import 'release.dart';
+import 'errors.dart';
 import 'preparation.dart';
 
 abstract interface class MiniAppArtifactTransport {
@@ -70,7 +71,15 @@ final class MiniAppPackageManager {
       expectedPackageSha256: release.packageSha256,
     );
     onStage(MiniAppPreparationStage.installing);
-    await store.installAtomically(release.cacheKey, downloadedBytes);
+    try {
+      await store.installAtomically(release.cacheKey, downloadedBytes);
+    } on Object catch (error) {
+      throw MiniAppException(
+        code: MiniAppErrorCode.installFailed,
+        message: 'Failed to install mini-app package.',
+        cause: error,
+      );
+    }
     return verified;
   }
 }

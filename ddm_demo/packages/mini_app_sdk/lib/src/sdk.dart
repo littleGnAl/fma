@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 
 import 'runtime/contracts.dart';
+import 'runtime/errors.dart';
 import 'runtime/http_adapters.dart';
 import 'runtime/package_manager.dart';
 import 'runtime/package_store_io.dart';

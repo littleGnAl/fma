@@ -10,6 +10,41 @@ import 'support/test_app.dart';
 import 'support/test_host.dart';
 
 void main() {
+  testWidgets('correcting component arguments recovers the same mount', (
+    tester,
+  ) async {
+    final fixture = PackageFixture();
+    final loader = TestDdmRuntime()
+      ..entrypoint = (MiniAppScope scope) => ValidatingProvider(scope);
+    final manager = fixture.manager(loader);
+    final key = GlobalKey<NavigatorState>();
+    final args = ValueNotifier<String>('invalid');
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: key,
+        builder: (context, child) =>
+            MiniAppHost(manager: manager, navigatorKey: key, child: child!),
+        home: ValueListenableBuilder<String>(
+          valueListenable: args,
+          builder: (context, value, child) => MiniAppComponent(
+            appId: 'hello',
+            route: '/card',
+            args: value,
+            errorBuilder: (_, error, retry) => Text(error.code.name),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('invalidArguments'), findsOneWidget);
+    args.value = 'valid';
+    await tester.pumpAndSettle();
+    expect(find.text('hello:valid:0'), findsOneWidget);
+    expect(loader.loads, 1);
+    await closeHost(tester, manager);
+    args.dispose();
+  });
+
   testWidgets('invalid component exports do not offer a loading retry', (
     tester,
   ) async {
@@ -333,6 +368,22 @@ class ProviderApp extends TestApp {
   @override
   FutureOr<void> close() {
     closed = true;
+  }
+}
+
+class ValidatingProvider extends ProviderApp {
+  ValidatingProvider(super.scope);
+  @override
+  MiniPageSharedComponentFactory componentFactory(
+    String route, {
+    Object? args,
+  }) {
+    if (args != 'valid')
+      throw const MiniAppException(
+        code: MiniAppErrorCode.invalidArguments,
+        message: 'Expected valid arguments',
+      );
+    return super.componentFactory(route, args: args);
   }
 }
 

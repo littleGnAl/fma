@@ -44,6 +44,7 @@ final class MiniAppManager {
   final Duration idleTimeout;
   final _sessions = <(Object, String), _Session>{};
   final _starting = <(Object, String), Preparation<_Session>>{};
+  final _prefetching = <Future<void>>{};
   final _componentPins = <(Object, String), MiniAppRelease>{};
   final _quarantined = <String, MiniAppException>{};
   var _nextId = 0;
@@ -56,6 +57,18 @@ final class MiniAppManager {
 
   Future<void> prefetch(String appId) async {
     _checkOpen();
+    final preparation = _prefetch(appId);
+    _prefetching.add(preparation);
+    try {
+      await preparation;
+    } on Object catch (error) {
+      throw _exception(error, MiniAppErrorCode.downloadFailed);
+    } finally {
+      _prefetching.remove(preparation);
+    }
+  }
+
+  Future<void> _prefetch(String appId) async {
     final release = await _resolve(appId);
     await packageManager.prepare(release);
   }
@@ -254,9 +267,12 @@ final class MiniAppManager {
 
   Future<void> _close() async {
     _closed = true;
-    for (final opening in _starting.values.toList()) {
+    for (final preparation in [
+      ..._prefetching,
+      ..._starting.values.map((opening) => opening.future),
+    ]) {
       try {
-        await opening.future;
+        await preparation;
       } on Object {
         /* Delivered to its request. */
       }
