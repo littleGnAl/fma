@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 
 import 'release.dart';
+import 'preparation.dart';
 
 abstract interface class MiniAppArtifactTransport {
   Future<Uint8List> download(Uri uri);
@@ -24,31 +25,39 @@ final class MiniAppPackageManager {
   final MiniAppArtifactTransport transport;
   final MiniAppPackageStore store;
   final MiniAppPackageVerifier verifier;
-  final Map<String, Future<VerifiedMiniAppPackage>> _preparations =
-      <String, Future<VerifiedMiniAppPackage>>{};
+  final _preparations = <String, Preparation<VerifiedMiniAppPackage>>{};
 
-  Future<VerifiedMiniAppPackage> prepare(MiniAppRelease release) {
+  Future<VerifiedMiniAppPackage> prepare(
+    MiniAppRelease release, {
+    void Function(MiniAppPreparationStage)? onStage,
+  }) {
     final preparation = _preparations.putIfAbsent(
       release.cacheKey,
-      () => _prepare(release),
+      () => Preparation((update) => _prepare(release, update)),
     );
-    return preparation.whenComplete(() {
+    return preparation.observe(onStage).whenComplete(() {
       if (identical(_preparations[release.cacheKey], preparation)) {
         _preparations.remove(release.cacheKey);
       }
     });
   }
 
-  Future<VerifiedMiniAppPackage> _prepare(MiniAppRelease release) async {
+  Future<VerifiedMiniAppPackage> _prepare(
+    MiniAppRelease release,
+    void Function(MiniAppPreparationStage) onStage,
+  ) async {
     final installedBytes = await store.read(release.cacheKey);
     if (installedBytes != null) {
+      onStage(MiniAppPreparationStage.verifying);
       return verifier.verify(
         installedBytes,
         expectedPackageSha256: release.packageSha256,
       );
     }
 
+    onStage(MiniAppPreparationStage.downloading);
     final downloadedBytes = await transport.download(release.packageUri);
+    onStage(MiniAppPreparationStage.verifying);
     if (downloadedBytes.length != release.packageSize) {
       throw MiniAppPackageException(
         MiniAppPackageError.integrityFailed,
@@ -60,6 +69,7 @@ final class MiniAppPackageManager {
       downloadedBytes,
       expectedPackageSha256: release.packageSha256,
     );
+    onStage(MiniAppPreparationStage.installing);
     await store.installAtomically(release.cacheKey, downloadedBytes);
     return verified;
   }

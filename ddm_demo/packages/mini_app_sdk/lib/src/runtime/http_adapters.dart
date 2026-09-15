@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'mini_app_manager.dart';
+import 'contracts.dart';
 import 'package_manager.dart';
 import 'release.dart';
 

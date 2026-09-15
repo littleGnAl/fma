@@ -17,3 +17,8 @@ workspace:
   - packages/mini_app_protocol
   - packages/mini_app_runtime
   - packages/mini_app_sdk
+
+dependency_overrides:
+  # This archive-based Flutter checkout reports 0.0.0-unknown. Use the
+  # flutter_test-requested package without its Flutter-version metadata check.
+  leak_tracker_flutter_testing: 3.0.10

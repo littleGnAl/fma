@@ -1,8 +1,2 @@
-export 'src/location.dart';
-export 'src/http_adapters.dart';
-export 'src/mini_app_manager.dart';
-export 'src/package_manager.dart';
-export 'src/package_store_io.dart';
-export 'src/release.dart';
-export 'src/release_cache.dart';
-export 'src/release_store_io.dart';
+// Compatibility entry point. New hosts import mini_app_sdk/mini_app_host.dart.
+export 'package:mini_app_sdk/mini_app_host.dart';

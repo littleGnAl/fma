@@ -48,7 +48,7 @@ void main() {
     }
     final bytecode = bytecodeFile.readAsBytesSync();
     final manifest = MiniAppManifest(
-      schemaVersion: 1,
+      schemaVersion: 2,
       appId: 'hello',
       version: specification.version,
       buildId: specification.buildId,
@@ -56,7 +56,6 @@ void main() {
       hostApiVersion: int.parse(
         _requiredEnvironment('MINI_APP_HOST_API_VERSION'),
       ),
-      entryRoute: '/home',
       modules: <String, MiniAppModuleManifest>{
         'main': MiniAppModuleManifest(
           file: 'modules/main.bytecode',
@@ -65,7 +64,6 @@ void main() {
           libraryPrefix: specification.libraryPrefix,
         ),
       },
-      routes: const <String, String>{'/home': 'main', '/detail': 'main'},
       assets: const <String, MiniAppAssetManifest>{
         'message.txt': MiniAppAssetManifest(sha256: '', size: 0),
       },

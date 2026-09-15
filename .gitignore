@@ -5,4 +5,5 @@
 /ddm_demo/.dart_tool/
 /ddm_demo/**/.dart_tool/
 /ddm_demo/build/
+/ddm_demo/packages/*/build/
 /ddm_demo/app/assets/ddm/*.bytecode

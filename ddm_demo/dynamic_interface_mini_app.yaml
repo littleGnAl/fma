@@ -5,6 +5,9 @@ can-be-used-as-type:
   - library: 'dart:typed_data'
 
 callable:
+  - library: 'package:flutter/scheduler.dart'
+    class: 'SchedulerBinding'
+    member: 'addPostFrameCallback'
   - library: 'dart:async'
   - library: 'dart:core'
   - library: 'dart:convert'
@@ -14,6 +17,8 @@ callable:
 
 extendable:
   - library: 'package:host_api/material_mini_app.dart'
+  - library: 'package:mini_app_sdk/mini_app_sdk.dart'
 
 can-be-overridden:
   - library: 'package:host_api/material_mini_app.dart'
+  - library: 'package:mini_app_sdk/mini_app_sdk.dart'

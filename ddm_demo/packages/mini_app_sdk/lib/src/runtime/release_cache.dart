@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'mini_app_manager.dart';
+import 'contracts.dart';
 import 'release.dart';
 
 abstract interface class MiniAppReleaseStore {
@@ -20,6 +20,9 @@ final class CachingMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
 
   final MiniAppReleaseCatalog remote;
   final MiniAppReleaseStore store;
+
+  Future<MiniAppRelease?> current(String appId, String runtimeId) =>
+      store.read(appId, runtimeId);
 
   @override
   Future<MiniAppRelease> resolve(String appId, String runtimeId) async {

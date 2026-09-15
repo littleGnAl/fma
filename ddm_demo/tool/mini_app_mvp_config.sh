@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 : "${MINI_APP_DEV_SIGNING_KEY:=local-ddm-mvp-signing-key}"
-: "${MINI_APP_HOST_API_VERSION:=1}"
+: "${MINI_APP_HOST_API_VERSION:=2}"
 
 : "${MINI_APP_HELLO_V1_VERSION:=1.0.0}"
 : "${MINI_APP_HELLO_V1_BUILD_ID:=mvp.1}"

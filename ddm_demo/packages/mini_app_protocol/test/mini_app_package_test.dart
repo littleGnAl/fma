@@ -7,13 +7,12 @@ import 'package:test/test.dart';
 
 void main() {
   const manifest = MiniAppManifest(
-    schemaVersion: 1,
+    schemaVersion: 2,
     appId: 'hello',
     version: '1.0.0',
     buildId: 'mvp.1',
     runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-    hostApiVersion: 1,
-    entryRoute: '/home',
+    hostApiVersion: 2,
     modules: <String, MiniAppModuleManifest>{
       'main': MiniAppModuleManifest(
         file: 'modules/main.bytecode',
@@ -22,7 +21,6 @@ void main() {
         libraryPrefix: 'miniapp/hello/1.0.0/mvp.1',
       ),
     },
-    routes: <String, String>{'/home': 'main', '/detail': 'main'},
     assets: <String, MiniAppAssetManifest>{
       'message.txt': MiniAppAssetManifest(sha256: '', size: 0),
     },
@@ -55,10 +53,8 @@ void main() {
     );
 
     expect(verified.manifest.appId, 'hello');
-    expect(verified.manifest.routes, <String, String>{
-      '/detail': 'main',
-      '/home': 'main',
-    });
+    expect(verified.manifest.toJson(), isNot(contains('routes')));
+    expect(verified.manifest.toJson(), isNot(contains('entryRoute')));
     expect(verified.moduleBytes('main'), <int>[0x44, 0x44, 0x4d, 0x01]);
     expect(utf8.decode(verified.assetBytes('message.txt')), 'hello asset');
   });

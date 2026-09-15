@@ -294,22 +294,14 @@ void _requireSameKeys(
 }
 
 void _validateManifest(MiniAppManifest manifest) {
-  if (manifest.schemaVersion != 1 ||
-      manifest.hostApiVersion != 1 ||
+  if (manifest.schemaVersion != 2 ||
+      manifest.hostApiVersion != 2 ||
       manifest.appId.isEmpty ||
       manifest.version.isEmpty ||
       manifest.buildId.isEmpty ||
       manifest.runtimeId.isEmpty ||
-      !_isRoute(manifest.entryRoute) ||
-      !manifest.routes.containsKey(manifest.entryRoute) ||
-      manifest.modules.isEmpty ||
-      manifest.routes.isEmpty) {
-    throw const FormatException('Manifest header or entry route is invalid.');
-  }
-  for (final entry in manifest.routes.entries) {
-    if (!_isRoute(entry.key) || !manifest.modules.containsKey(entry.value)) {
-      throw FormatException('Invalid route declaration: ${entry.key}');
-    }
+      manifest.modules.isEmpty) {
+    throw const FormatException('Manifest header is invalid.');
   }
   final payloadPaths = <String>{};
   for (final module in manifest.modules.values) {
@@ -331,20 +323,6 @@ void _validateManifest(MiniAppManifest manifest) {
       throw FormatException('Invalid asset declaration: ${entry.key}');
     }
   }
-}
-
-bool _isRoute(String value) {
-  if (!value.startsWith('/') ||
-      value.contains('?') ||
-      value.contains('#') ||
-      value.contains('\\')) {
-    return false;
-  }
-  final segments = value.substring(1).split('/');
-  return segments.isNotEmpty &&
-      !segments.any(
-        (segment) => segment.isEmpty || segment == '.' || segment == '..',
-      );
 }
 
 bool _isSafeArchivePath(String value) {

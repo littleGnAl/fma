@@ -4,8 +4,8 @@ This workspace implements the vertical slice described in
 [`../research/flutter-ddm-mini-app-framework-design.md`](../research/flutter-ddm-mini-app-framework-design.md):
 a Flutter host resolves `miniapp://hello/home`, downloads a signed `.fmp` over
 loopback HTTP, verifies and atomically caches it, loads its Dart bytecode with
-DDM, transactionally registers `/home` and `/detail`, and inserts the returned
-Widgets into the host Navigator.
+DDM, obtains a `MiniAppFactory`, and opens `/home` and `/detail` through the SDK's
+`MiniAppNavigator`. Shared UI is mounted through `MiniAppComponent`.
 
 The checked-in MVP proves these behaviors on an iOS Simulator:
 
@@ -13,27 +13,32 @@ The checked-in MVP proves these behaviors on an iOS Simulator:
   prefixes, a canonical manifest, payload hashes, a signature, and an asset;
 - first open uses HTTP while a later process can open offline from cached
   release metadata and package bytes;
-- release metadata is promoted only after package verification, DDM loading,
-  and registration succeed; older version metadata remains available;
+- release metadata is promoted after verification, loading, App creation, and
+  the first visible frame; older healthy version metadata remains available;
 - concurrent package preparation downloads once, and each package is loaded
   into a process once;
-- an already loaded definition remains usable if its disk package is deleted;
+- a live App remains usable if its disk package is deleted;
 - a running v1 session stays on v1 after v2 is published;
 - a new session uses v2, and rollback makes later sessions reuse v1;
 - the Simulator smoke mounts every dynamic Widget and executes the real
   `/home → /detail → back` Navigator round trip;
-- undeclared or missing route registrations never commit;
+- routes and component exports are resolved by the App's factories, not by a
+  manifest route table; unknown exports fail without quarantining valid code;
+- shared components use provider-owned resources and navigation, with separate
+  Widget state and a provider version pinned to their consumer scope;
 - downloadable hello bytecode and `.fmp` files are not bundled in Runner.app.
 
 ## Layout
 
-- `app`: Flutter host, `MiniAppGatePage`, Navigator adapter, and real DDM adapter.
+- `app`: host configuration, demo UI, and integration smoke orchestration.
 - `packages/mini_app_protocol`: manifest models, ZIP builder, hashes, development
   signature, and package verifier.
-- `packages/mini_app_sdk`: stable registrar, page, navigation, and asset contract
-  shared by the host and dynamic modules.
-- `packages/mini_app_runtime`: HTTP/catalog adapters, atomic stores,
-  `MiniAppManager`, transactional registration, and version-locked sessions.
+- `packages/mini_app_sdk`: App, scope, lifecycle, navigation, and shared component
+  contracts; internal host binding, preparation, DDM loader, release/cache
+  adapters, version-locked sessions, and resource cleanup. See its
+  [integration guide](packages/mini_app_sdk/README.md).
+- `packages/mini_app_runtime`: compatibility re-export of the SDK host entry;
+  it no longer owns a separate runtime implementation.
 - `packages/feature_mini_app_hello_v1` and
   `packages/feature_mini_app_hello_v2`: real dynamic Flutter page modules.
 - `packages/feature_mini_app_hello_shared`: page implementation compiled
@@ -71,13 +76,17 @@ From the repository root:
 ./ddm_demo/tool/test_mini_app_mvp.sh
 ```
 
-The script restores the pinned DDM Engine, runs analysis and all protocol/runtime
-tests, compiles both uniquely prefixed modules, creates and verifies both `.fmp`
+The script restores the pinned DDM Engine, runs analysis and all protocol/SDK/
+adapter tests, compiles both uniquely prefixed modules, creates and verifies both `.fmp`
 files, exercises the local release server, builds Runner.app, then launches an
 available Simulator twice. The first launch must log the online
 v1 → v2 → v1 result after four mounted route round trips; after the server is
 stopped, the second launch must mount v1 from the offline cache and complete
 another route round trip.
+
+The Widget tests exercise `MiniAppManager`, `MiniAppNavigator`, and
+`MiniAppComponent` with controlled external transport/storage/DDM adapters.
+The Simulator smoke separately verifies the actual DDM loader and dynamic UI.
 
 Set `SIMULATOR_ID=<udid>` to choose a Simulator. Otherwise an already booted
 device is preferred, followed by the first available device.
@@ -106,10 +115,11 @@ SIMULATOR_ID=<simulator-udid> \
   ./ddm_demo/tool/build_ios_simulator.sh
 ```
 
-The host UI can open `miniapp://hello/home`, publish v2 for new sessions, and
-roll back to v1. While a mini-app session is open, the AppBar release menu can
-publish v2 without changing that session; its `/detail` navigation continues to
-use the session's original version.
+The host UI opens `/home` with `appId: 'hello'` and exposes development-only
+publish/rollback controls. The automated smoke publishes v2 during a live v1
+run and verifies that `/detail` remains on v1. Ordinary runs stay cached for
+five idle minutes; the smoke uses zero idle retention to exercise new sessions.
+Closing a page does not itself force a version change.
 
 The output app is:
 
@@ -128,6 +138,10 @@ revisions, DDM Engine binary, platform dill, host dill, dynamic interface,
 compiler snapshots, package configuration, build mode, and host API version.
 The same generated value is written into release/package metadata and compiled
 into the host; a caller-supplied mismatching runtime ID is rejected.
+
+The App-factory migration uses manifest schema **2** and host API **2**, without
+`routes` or `entryRoute`. It is intentionally incompatible with registrar-based
+schema-1 packages. Rebuild both the host and `.fmp` packages together.
 
 ## Security boundary
 
@@ -265,7 +279,8 @@ DYNAMIC_INTERFACE="$PWD/ddm_demo/dynamic_interface_material_used_types.yaml" \
 ```
 
 The Flutter source was downloaded as a GitHub archive, so its locally created
-Git history reports `0.0.0-unknown`. The template `flutter_test` dependency was
-removed because it applies a minimum Flutter version check; this does not
-affect the runtime app or bytecode compiler versions, which remain pinned by
-the engine and Dart SDK revisions.
+Git history reports `0.0.0-unknown`. The workspace pins
+`leak_tracker_flutter_testing: 3.0.10` as a dependency override (the same version
+requested by this checkout's `flutter_test`) to bypass its Flutter-version
+metadata check. No Flutter/DDM source or package source is modified. Run Flutter
+commands through `use_ios_ddm.sh` so the pinned engine cache is preserved.

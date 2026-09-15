@@ -6,9 +6,7 @@ final class MiniAppManifest {
     required this.buildId,
     required this.runtimeId,
     required this.hostApiVersion,
-    required this.entryRoute,
     required this.modules,
-    required this.routes,
     required this.assets,
   });
 
@@ -17,7 +15,6 @@ final class MiniAppManifest {
       json,
       'modules',
     ).map((key, value) => MapEntry(key, MiniAppModuleManifest.fromJson(value)));
-    final routes = _mapOfStrings(json, 'routes');
     final assets = _mapOfObjects(
       json,
       'assets',
@@ -29,9 +26,7 @@ final class MiniAppManifest {
       buildId: _requiredString(json, 'buildId'),
       runtimeId: _requiredString(json, 'runtimeId'),
       hostApiVersion: _requiredInt(json, 'hostApiVersion'),
-      entryRoute: _requiredString(json, 'entryRoute'),
       modules: Map<String, MiniAppModuleManifest>.unmodifiable(modules),
-      routes: Map<String, String>.unmodifiable(routes),
       assets: Map<String, MiniAppAssetManifest>.unmodifiable(assets),
     );
   }
@@ -42,9 +37,7 @@ final class MiniAppManifest {
   final String buildId;
   final String runtimeId;
   final int hostApiVersion;
-  final String entryRoute;
   final Map<String, MiniAppModuleManifest> modules;
-  final Map<String, String> routes;
   final Map<String, MiniAppAssetManifest> assets;
 
   MiniAppManifest withPayloadMetadata({
@@ -58,9 +51,7 @@ final class MiniAppManifest {
       buildId: buildId,
       runtimeId: runtimeId,
       hostApiVersion: hostApiVersion,
-      entryRoute: entryRoute,
       modules: modules,
-      routes: routes,
       assets: assets,
     );
   }
@@ -72,11 +63,9 @@ final class MiniAppManifest {
     'buildId': buildId,
     'runtimeId': runtimeId,
     'hostApiVersion': hostApiVersion,
-    'entryRoute': entryRoute,
     'modules': <String, Object?>{
       for (final entry in modules.entries) entry.key: entry.value.toJson(),
     },
-    'routes': <String, Object?>{...routes},
     'assets': <String, Object?>{
       for (final entry in assets.entries) entry.key: entry.value.toJson(),
     },
@@ -146,19 +135,6 @@ int _requiredInt(Map<String, Object?> json, String key) {
     throw FormatException('$key must be an integer.');
   }
   return value;
-}
-
-Map<String, String> _mapOfStrings(Map<String, Object?> json, String key) {
-  final value = json[key];
-  if (value is! Map<String, Object?>) {
-    throw FormatException('$key must be an object.');
-  }
-  return value.map((entryKey, entryValue) {
-    if (entryValue is! String || entryValue.isEmpty) {
-      throw FormatException('$key.$entryKey must be a non-empty string.');
-    }
-    return MapEntry(entryKey, entryValue);
-  });
 }
 
 Map<String, Map<String, Object?>> _mapOfObjects(

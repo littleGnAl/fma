@@ -17,10 +17,14 @@ cd "$DEMO_ROOT"
 "$DART" pub get
 "$DART" analyze
 
-for package in mini_app_protocol mini_app_runtime; do
+(
+  cd "$DEMO_ROOT/packages/mini_app_protocol"
+  "$DART" test
+)
+for package in mini_app_sdk mini_app_runtime; do
   (
     cd "$DEMO_ROOT/packages/$package"
-    "$DART" test
+    "$DDM_WRAPPER" flutter test --no-pub
   )
 done
 

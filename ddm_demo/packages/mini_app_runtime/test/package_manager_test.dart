@@ -127,13 +127,12 @@ final class _PackageFixture {
     final signingKey = utf8.encode('local-ddm-mvp-signing-key');
     final moduleBytes = Uint8List.fromList(<int>[0x44, 0x44, 0x4d, 0x01]);
     const manifest = MiniAppManifest(
-      schemaVersion: 1,
+      schemaVersion: 2,
       appId: 'hello',
       version: '1.0.0',
       buildId: 'mvp.1',
       runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-      hostApiVersion: 1,
-      entryRoute: '/home',
+      hostApiVersion: 2,
       modules: <String, MiniAppModuleManifest>{
         'main': MiniAppModuleManifest(
           file: 'modules/main.bytecode',
@@ -142,7 +141,6 @@ final class _PackageFixture {
           libraryPrefix: 'miniapp/hello/1.0.0/mvp.1',
         ),
       },
-      routes: <String, String>{'/home': 'main', '/detail': 'main'},
       assets: <String, MiniAppAssetManifest>{},
     );
     final packageBytes =
