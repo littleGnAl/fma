@@ -172,10 +172,13 @@ final class BuildPlan {
     }
     final actualRoot = workspace.root.resolveSymbolicLinksSync();
     final actualAncestor = ancestor.resolveSymbolicLinksSync();
-    if (actualAncestor != actualRoot &&
-        !p.isWithin(actualRoot, actualAncestor)) {
+    final actualOutput = p.join(
+      actualAncestor,
+      p.relative(output.path, from: ancestor.path),
+    );
+    if (!p.isWithin(p.join(actualRoot, 'build'), actualOutput)) {
       throw const FormatException(
-        'Output parent points outside the workspace.',
+        'Output parent points outside the workspace build directory.',
       );
     }
     final type = FileSystemEntity.typeSync(output.path, followLinks: false);

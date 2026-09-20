@@ -229,6 +229,28 @@ void main() {
     );
   });
 
+  test(
+    'build cannot escape the build directory through a parent symlink',
+    () async {
+      workspace.addModule('weather');
+      await workspace.usePinnedToolchain();
+      Directory(p.join(workspace.root.path, 'build')).createSync();
+      Link(p.join(workspace.root.path, 'build', 'redirect'))
+          .createSync(p.join(workspace.root.path, 'host'));
+
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--output',
+        'build/redirect/generated',
+      ]);
+
+      expect(result.code, 1);
+      expect(workspace.file('host/generated/build.json').existsSync(), isFalse);
+    },
+  );
+
   test('build rejects two declarations for the same App version', () async {
     final app = {'app_id': 'forecast', 'build_id': 'release.1'};
     workspace.addModule('weather', miniApp: app);
