@@ -1,0 +1,104 @@
+# Flutter MiniApp
+
+基于 Flutter DDM 的第一方 MiniApp SDK 与示例。公共 SDK、构建工具、示例和调研分别维护；运行时仍使用已验证的固定 Flutter / Dart / DDM 工具链，不依赖官方 Flutter 的通用热更新能力。
+
+## 目录
+
+```text
+pkgs/
+  mini_app_sdk/       App、导航、共享组件及内部运行时实现
+  mini_app_runtime/   兼容入口，转导出 SDK 宿主 API
+  mini_app_protocol/  .fmp 格式、校验、签名协议
+  mini_app_tool/      workspace 发现、bytecode 编译、打包、本地仓库
+  dynamic_modules/   固定 Dart SDK 对应的 DDM loader
+examples/
+  mini_app_host/     SDK 宿主及真实 DDM 集成验收
+  mini_apps/         hello v1/v2 与普通共享 Dart 包
+  host_api/          示例宿主开放的 Flutter API facade
+  ddm_experiments/   独立实验宿主、原始模块、Release 体积对比
+tool/
+  mini_app.sh        构建工具入口
+  test.sh            分析与 package 测试
+  use_ios_ddm.sh     固定 DDM Engine 的安装、检查和 Flutter 包装器
+research/            原理与 SDK 契约调研
+build/               生成产物，不提交
+pubspec.yaml         Dart workspace 成员清单
+```
+
+宿主只保留配置与示例业务，通用准备、缓存、版本会话、路由、组件引用和资源释放仍在 SDK 内部。此次目录整理不改变 MiniApp 协议。
+
+## 环境与验证
+
+需要 macOS、Xcode / iOS Simulator，以及仓库对应的固定工具链：
+
+- Flutter / Engine：`ca65e673b81f382debd360b837c0359597995119`
+- Dart：`c3c8164fe3982662b1118c56911e739644bcdcfe`
+- 根目录的 `flutter/`、`ios-ddm-artifacts.zip` 与 `.flutter-source-revision`。来源与已有结论见 [DDM 调研](flutter_ddm_artifacts.md)。
+
+从仓库根目录执行：
+
+```bash
+./tool/use_ios_ddm.sh apply
+PUB_HOSTED_URL=https://pub.flutter-io.cn ./flutter/bin/cache/dart-sdk/bin/dart pub get
+./tool/test.sh
+./examples/mini_app_host/tool/test_mini_app_mvp.sh
+```
+
+最后一项会构建并安装示例，验证在线下载、真实 DDM 页面与组件、版本更新/回退及重启后的离线缓存。可通过 `SIMULATOR_ID=<udid>` 指定验收模拟器。
+
+Flutter 命令使用 `./tool/use_ios_ddm.sh flutter ...`，避免普通 Flutter 工具覆盖 DDM Engine。源码归档的 Flutter 版本显示为 `0.0.0-unknown`；根 pubspec 保留原有 `leak_tracker_flutter_testing: 3.0.10` override，不修改 Flutter 源码。
+
+## 声明动态模块
+
+在需要独立编译的 package 的 `pubspec.yaml` 中添加标记，版本直接复用 package 的 `version`：
+
+```yaml
+name: shop_app
+version: 1.0.0
+resolution: workspace
+
+dynamic_module:
+  entrypoint: lib/module.dart
+  group: mini_apps
+  mini_app:
+    app_id: shop
+    build_id: release.1
+    assets:
+      logo.png: assets/logo.png
+```
+
+同时把 package 路径加入根 `pubspec.yaml` 的 `workspace`。普通依赖包不加标记，不会被单独编译；它们按 Dart 的依赖规则进入宿主或模块。模块入口仍需要 `@pragma('dyn-module:entry-point')`。
+
+宿主通过自己的声明选择编译组：
+
+```yaml
+dynamic_module_host:
+  entrypoint: lib/main.dart
+  interface: dynamic_interface_mini_app.yaml
+  groups: [mini_apps]
+  host_api_version: 2
+```
+
+工具不包含任何模块名或 App ID 的编译清单：
+
+```bash
+./tool/mini_app.sh list
+./tool/mini_app.sh build --host examples/mini_app_host --dry-run
+
+export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
+./tool/mini_app.sh build --host examples/mini_app_host
+./tool/mini_app.sh serve --repository build/mini_apps/ddm_app/debug/repository
+```
+
+同组新增带标记的 workspace 包，下次构建会自动包含，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的本地发布目录。
+
+默认输出位于 `build/mini_apps/<宿主 package 名>/<debug|release>/`，包含 `build.json`、`host.dill`、`modules/`、`runtime_id`、`runtime_compatibility.txt`，以及可选的 `repository/`。完整字段、校验和选项见 [构建工具协议](pkgs/mini_app_tool/README.md)。
+
+## 更多
+
+- [SDK 接入与 MiniApp 实现](pkgs/mini_app_sdk/README.md)
+- [示例索引](examples/README.md)
+- [MiniApp 宿主手动运行](examples/mini_app_host/README.md)
+- [原始 DDM 实验](examples/ddm_experiments/README.md)
+
+这是单 isolate、第一方代码的 MVP，不是第三方安全沙箱。本地仓库和 HMAC key 仅用于开发；生产签名需要独立私钥及宿主侧非对称验签。构建标记只管理产物，不下发路由；页面与共享组件仍由 `MiniApp` 工厂定义。

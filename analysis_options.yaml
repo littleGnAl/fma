@@ -1,0 +1,6 @@
+analyzer:
+  exclude:
+    - flutter/**
+    - build/**
+    - '**/.dart_tool/**'
+    - '**/build/**'

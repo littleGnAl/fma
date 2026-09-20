@@ -1,0 +1,26 @@
+name: flutter_mini_app_workspace
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+workspace:
+  - pkgs/dynamic_modules
+  - pkgs/mini_app_protocol
+  - pkgs/mini_app_runtime
+  - pkgs/mini_app_sdk
+  - pkgs/mini_app_tool
+  - examples/mini_app_host
+  - examples/host_api
+  - examples/mini_apps/hello_shared
+  - examples/mini_apps/hello_v1
+  - examples/mini_apps/hello_v2
+  - examples/ddm_experiments/host
+  - examples/ddm_experiments/feature_hello
+  - examples/ddm_experiments/feature_math
+  - examples/ddm_experiments/feature_widget
+
+dependency_overrides:
+  # This archive-based Flutter checkout reports 0.0.0-unknown. Use the
+  # flutter_test-requested package without its Flutter-version metadata check.
+  leak_tracker_flutter_testing: 3.0.10

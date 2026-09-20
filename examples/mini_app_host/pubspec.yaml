@@ -1,0 +1,30 @@
+name: ddm_app
+description: Flutter host demonstrating the MiniApp SDK.
+publish_to: none
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dynamic_module_host:
+  entrypoint: lib/main.dart
+  interface: dynamic_interface_mini_app.yaml
+  groups: [mini_apps]
+  host_api_version: 2
+
+dependencies:
+  dynamic_modules: any
+  flutter:
+    sdk: flutter
+  host_api: any
+  mini_app_protocol: any
+  mini_app_sdk: any
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

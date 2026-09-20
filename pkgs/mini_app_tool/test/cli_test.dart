@@ -1,0 +1,433 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:mini_app_protocol/mini_app_protocol.dart';
+import 'package:mini_app_tool/mini_app_tool.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late _Workspace workspace;
+
+  setUp(() => workspace = _Workspace());
+  tearDown(() => workspace.root.deleteSync(recursive: true));
+
+  test(
+    'build rejects a mistyped group instead of silently building a subset',
+    () async {
+      workspace.addModule('weather', group: 'apps');
+
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--group',
+        'apps,appz',
+        '--dry-run',
+      ]);
+
+      expect(result.code, 1);
+      expect(result.errors, contains('appz'));
+      expect(
+        workspace
+            .file('build/mini_apps/test_host/debug/build.json')
+            .existsSync(),
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'list discovers only marked workspace packages in the selected group',
+    () async {
+      workspace.addModule('weather');
+      workspace.addModule('calculator', group: 'experiments');
+      workspace.addModule('shared', marked: false);
+      workspace.write(
+        'build/ignored/pubspec.yaml',
+        jsonEncode({
+          'name': 'ignored',
+          'version': '1.0.0',
+          'dynamic_module': {'entrypoint': 'lib/module.dart', 'group': 'apps'},
+        }),
+      );
+
+      final all = await workspace.run(['list']);
+      expect(all.code, 0, reason: all.errors);
+      expect(_packages(all.output), ['calculator', 'weather']);
+
+      final selected = await workspace.run(['list', '--host', 'host']);
+      expect(selected.code, 0, reason: selected.errors);
+      expect(_packages(selected.output), ['weather']);
+    },
+  );
+
+  test(
+    'a newly marked package is compiled without changing build code',
+    () async {
+      workspace.addModule('weather');
+      await workspace.usePinnedToolchain();
+      final first = await workspace.run(['build', '--host', 'host']);
+      expect(first.code, 0, reason: first.errors);
+      expect(
+        workspace
+            .file('build/mini_apps/test_host/debug/modules/weather.bytecode')
+            .lengthSync(),
+        greaterThan(0),
+      );
+
+      workspace.addModule('calendar');
+      workspace.writePackageConfig();
+      final second = await workspace.run(['build', '--host', 'host']);
+      expect(second.code, 0, reason: second.errors);
+      expect(
+        _packages(
+          workspace
+              .file('build/mini_apps/test_host/debug/build.json')
+              .readAsStringSync(),
+        ),
+        ['calendar', 'weather'],
+      );
+      expect(
+        workspace
+            .file('build/mini_apps/test_host/debug/modules/calendar.bytecode')
+            .lengthSync(),
+        greaterThan(0),
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('dry-run describes package-owned identity and assets without writing output', () async {
+    workspace.addModule(
+      'weather',
+      miniApp: {
+        'app_id': 'forecast',
+        'build_id': 'release.7',
+        'assets': {'notice.txt': 'assets/notice.txt'},
+      },
+    );
+    workspace.write('modules/weather/assets/notice.txt', 'Cloudy today');
+
+    final result = await workspace.run([
+      'build',
+      '--host',
+      'host',
+      '--dry-run',
+    ]);
+    expect(result.code, 0, reason: result.errors);
+    final inventory = jsonDecode(result.output) as Map;
+    final module = (inventory['modules'] as List).single as Map;
+    expect(module['version'], '1.2.3');
+    expect(module['libraryPrefix'], 'miniapp/forecast/1.2.3/release.7');
+    expect((module['miniApp'] as Map)['assets'], ['notice.txt']);
+    expect(
+      Directory(p.join(workspace.root.path, 'build')).existsSync(),
+      isFalse,
+    );
+  });
+
+  test(
+    'build packages another App identity and its declared resource',
+    () async {
+      workspace.addModule(
+        'weather',
+        miniApp: {
+          'app_id': 'forecast',
+          'build_id': 'release.7',
+          'assets': {'notice.txt': 'assets/notice.txt'},
+        },
+      );
+      workspace.write('modules/weather/assets/notice.txt', 'Cloudy today');
+      await workspace.usePinnedToolchain();
+
+      final result = await workspace.run(
+        ['build', '--host', 'host'],
+        environment: {'MINI_APP_DEV_SIGNING_KEY': 'test-only-signing-key'},
+      );
+      expect(result.code, 0, reason: result.errors);
+      final output = 'build/mini_apps/test_host/debug';
+      final catalogFile = workspace.file(
+        '$output/repository/releases/forecast.versions.json',
+      );
+      final catalog = jsonDecode(catalogFile.readAsStringSync()) as Map;
+      final release = (catalog['releases'] as Map)['1.2.3'] as Map;
+      final bytes = File.fromUri(
+        catalogFile.uri.resolve(release['packageUrl'] as String),
+      ).readAsBytesSync();
+      final verified =
+          MiniAppPackageVerifier(
+            verifier: DevHmacManifestSigner(
+              utf8.encode('test-only-signing-key'),
+            ),
+            expectedRuntimeId: workspace
+                .file('$output/runtime_id')
+                .readAsStringSync()
+                .trim(),
+          ).verify(
+            bytes,
+            expectedPackageSha256: release['packageSha256'] as String,
+          );
+      expect(verified.manifest.appId, 'forecast');
+      expect(verified.manifest.version, '1.2.3');
+      expect(verified.manifest.buildId, 'release.7');
+      expect(
+        verified.manifest.modules['main']!.libraryPrefix,
+        'miniapp/forecast/1.2.3/release.7',
+      );
+      expect(utf8.decode(verified.assetBytes('notice.txt')), 'Cloudy today');
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('a failed compiler run preserves the last successful build', () async {
+    workspace.addModule('weather');
+    await workspace.usePinnedToolchain();
+    final first = await workspace.run(['build', '--host', 'host']);
+    expect(first.code, 0, reason: first.errors);
+    final inventory = workspace.file(
+      'build/mini_apps/test_host/debug/build.json',
+    );
+    final original = inventory.readAsStringSync();
+
+    workspace.addModule('broken');
+    workspace.write(
+      'modules/broken/lib/module.dart',
+      'This is not valid Dart.',
+    );
+    workspace.writePackageConfig();
+    final failed = await workspace.run(['build', '--host', 'host']);
+    expect(failed.code, 1);
+    expect(failed.errors, contains('broken'));
+    expect(inventory.readAsStringSync(), original);
+    expect(
+      workspace
+          .file('build/mini_apps/test_host/debug/modules/broken.bytecode')
+          .existsSync(),
+      isFalse,
+    );
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('build refuses to replace a directory not owned by the tool', () async {
+    workspace.addModule('weather');
+    await workspace.usePinnedToolchain();
+    workspace.write('build/custom/keep.txt', 'user-owned');
+
+    final result = await workspace.run([
+      'build',
+      '--host',
+      'host',
+      '--output',
+      'build/custom',
+    ]);
+    expect(result.code, 1);
+    expect(result.errors, contains('Refusing to replace'));
+    expect(
+      workspace.file('build/custom/keep.txt').readAsStringSync(),
+      'user-owned',
+    );
+  });
+
+  test('build rejects two declarations for the same App version', () async {
+    final app = {'app_id': 'forecast', 'build_id': 'release.1'};
+    workspace.addModule('weather', miniApp: app);
+    workspace.addModule('weather_copy', miniApp: app);
+
+    final result = await workspace.run([
+      'build',
+      '--host',
+      'host',
+      '--dry-run',
+    ]);
+    expect(result.code, 1);
+    expect(result.errors, contains('Duplicate'));
+  });
+
+  test('build rejects an asset symlink pointing outside its package', () async {
+    workspace.addModule(
+      'weather',
+      miniApp: {
+        'app_id': 'forecast',
+        'build_id': 'release.1',
+        'assets': {'notice.txt': 'notice.txt'},
+      },
+    );
+    Link(workspace.file('modules/weather/notice.txt').path)
+        .createSync(workspace.file('host/interface.yaml').path);
+
+    final result = await workspace.run([
+      'build',
+      '--host',
+      'host',
+      '--dry-run',
+    ]);
+    expect(result.code, 1);
+    expect(result.errors, contains('outside its package'));
+  });
+
+  for (final invalid in [
+    (
+      label: 'unknown declaration fields',
+      change: <String, Object?>{'entry_point': 'lib/module.dart'},
+    ),
+    (
+      label: 'traversal paths',
+      change: <String, Object?>{'entrypoint': '../weather/lib/module.dart'},
+    ),
+    (
+      label: 'missing source files',
+      change: <String, Object?>{'entrypoint': 'lib/missing.dart'},
+    ),
+  ]) {
+    test('build rejects ${invalid.label}', () async {
+      workspace.addModule('weather');
+      final pubspec = jsonDecode(
+        workspace.file('modules/weather/pubspec.yaml').readAsStringSync(),
+      ) as Map<String, Object?>;
+      (pubspec['dynamic_module'] as Map).addAll(invalid.change);
+      workspace.write('modules/weather/pubspec.yaml', jsonEncode(pubspec));
+
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--dry-run',
+      ]);
+      expect(result.code, 1);
+      expect(
+        Directory(p.join(workspace.root.path, 'build')).existsSync(),
+        isFalse,
+      );
+    });
+  }
+
+  for (final arguments in [
+    ['build', '--dry-run'],
+    ['build', '--host', 'unregistered', '--dry-run'],
+    ['build', '--host', 'host', '--mode', 'profile', '--dry-run'],
+    ['build', '--host', 'host', '--output', 'host', '--dry-run'],
+  ]) {
+    test('build rejects invalid arguments: ${arguments.join(' ')}', () async {
+      workspace.addModule('weather');
+      final result = await workspace.run(arguments);
+      expect(result.code, 1);
+    });
+  }
+}
+
+List<String> _packages(String inventory) =>
+    ((jsonDecode(inventory) as Map)['modules'] as List)
+        .map((module) => (module as Map)['package'] as String)
+        .toList();
+
+class _Workspace {
+  _Workspace() : root = Directory.systemTemp.createTempSync('mini-app-cli-') {
+    write(
+      'host/pubspec.yaml',
+      jsonEncode({
+        'name': 'test_host',
+        'dynamic_module_host': {
+          'entrypoint': 'lib/main.dart',
+          'interface': 'interface.yaml',
+          'groups': ['apps'],
+          'host_api_version': 2,
+        },
+      }),
+    );
+    write('host/lib/main.dart', 'void main() {}');
+    write('host/interface.yaml', 'callable:\n  - library: dart:core\n');
+    _saveMembers();
+  }
+
+  final Directory root;
+  final List<String> members = ['host'];
+
+  File file(String path) => File(p.join(root.path, path));
+
+  void write(String path, String contents) {
+    final target = file(path);
+    target.parent.createSync(recursive: true);
+    target.writeAsStringSync(contents);
+  }
+
+  void addModule(
+    String name, {
+    String group = 'apps',
+    bool marked = true,
+    Map<String, Object?>? miniApp,
+  }) {
+    final directory = 'modules/$name';
+    write(
+      '$directory/pubspec.yaml',
+      jsonEncode({
+        'name': name,
+        'version': '1.2.3',
+        if (marked)
+          'dynamic_module': {
+            'entrypoint': 'lib/module.dart',
+            'group': group,
+            if (miniApp != null) 'mini_app': miniApp,
+          },
+      }),
+    );
+    write(
+      '$directory/lib/module.dart',
+      "@pragma('dyn-module:entry-point')\nObject? dynamicModuleEntrypoint() => '$name';\n",
+    );
+    members.add(directory);
+    _saveMembers();
+  }
+
+  void _saveMembers() => write(
+    'pubspec.yaml',
+    jsonEncode({'name': 'test_workspace', 'workspace': members}),
+  );
+
+  // Exercise the real compiler through the public command. No SDK source or
+  // Engine cache is changed; this fixture only links the existing pinned inputs.
+  Future<void> usePinnedToolchain() async {
+    final library = await Isolate.resolvePackageUri(
+      Uri.parse('package:mini_app_tool/mini_app_tool.dart'),
+    );
+    final repository = File.fromUri(library!).parent.parent.parent.parent;
+    Link(p.join(root.path, 'flutter'))
+        .createSync(p.join(repository.path, 'flutter'));
+    File(p.join(repository.path, '.flutter-source-revision'))
+        .copySync(p.join(root.path, '.flutter-source-revision'));
+    writePackageConfig();
+  }
+
+  void writePackageConfig() => write(
+    '.dart_tool/package_config.json',
+    jsonEncode({
+      'configVersion': 2,
+      'packages': [
+        for (final member in members)
+          {
+            'name': (jsonDecode(
+              file('$member/pubspec.yaml').readAsStringSync(),
+            ) as Map)['name'],
+            'rootUri': Directory(p.join(root.path, member)).uri.toString(),
+            'packageUri': 'lib/',
+            'languageVersion': '3.14',
+          },
+      ],
+    }),
+  );
+
+  Future<({int code, String output, String errors})> run(
+    List<String> arguments, {
+    Map<String, String> environment = const {},
+  }) async {
+    final output = StringBuffer();
+    final errors = StringBuffer();
+    final code = await runMiniAppTool(
+      [...arguments, '--workspace', root.path],
+      output: output,
+      errors: errors,
+      environment: environment,
+    );
+    return (code: code, output: output.toString(), errors: errors.toString());
+  }
+}
