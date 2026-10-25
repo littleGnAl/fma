@@ -1,0 +1,11 @@
+name: ddm_experiments_workspace
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+workspace:
+  - host
+  - feature_hello
+  - feature_math
+  - feature_widget

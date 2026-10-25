@@ -54,18 +54,11 @@ final class BuildWorkspace {
     );
   }
 
-  List<DynamicModuleConfiguration> modules(Set<String> groups) {
+  List<DynamicModuleConfiguration> modules() {
     final modules = <DynamicModuleConfiguration>[];
-    final availableGroups = <String>{};
     for (final package in packages) {
       if (!package.configuration.containsKey('module')) continue;
-      final module = DynamicModuleConfiguration(package);
-      availableGroups.add(module.group);
-      if (groups.isEmpty || groups.contains(module.group)) modules.add(module);
-    }
-    final missingGroups = groups.difference(availableGroups);
-    if (missingGroups.isNotEmpty) {
-      throw FormatException('Unknown dynamic module groups: $missingGroups');
+      modules.add(DynamicModuleConfiguration(package));
     }
     modules.sort((a, b) => a.package.name.compareTo(b.package.name));
     final prefixes = <String>{};
@@ -128,12 +121,7 @@ final class HostConfiguration {
       package.configuration['host'],
       'flutter_mini_app.host',
     );
-    checkKeys(config, {
-      'entrypoint',
-      'interface',
-      'groups',
-      'host_api_version',
-    });
+    checkKeys(config, {'entrypoint', 'interface', 'host_api_version'});
     this.entrypoint = existingFile(
       package.directory.path,
       entrypoint ?? requiredString(config, 'entrypoint'),
@@ -142,14 +130,6 @@ final class HostConfiguration {
       package.directory.path,
       interface ?? requiredString(config, 'interface'),
     );
-    final values = config['groups'] ?? const <String>[];
-    if (values is! List ||
-        values.any((value) => value is! String || value.isEmpty)) {
-      throw const FormatException(
-        'Host groups must be a list of non-empty strings.',
-      );
-    }
-    groups = values.cast<String>().toSet();
     final api = config['host_api_version'];
     if (api != 2)
       throw const FormatException('This SDK requires host_api_version: 2.');
@@ -173,7 +153,6 @@ final class HostConfiguration {
   final WorkspacePackage package;
   late final File entrypoint;
   late final File interface;
-  late final Set<String> groups;
   late final int hostApiVersion;
   late final Map<String, String> devRepositoryInitialVersions;
 }
@@ -184,12 +163,11 @@ final class DynamicModuleConfiguration {
       package.configuration['module'],
       'flutter_mini_app.module',
     );
-    checkKeys(config, {'entrypoint', 'group', 'mini_app'});
+    checkKeys(config, {'entrypoint', 'mini_app'});
     entrypoint = existingFile(
       package.directory.path,
       requiredString(config, 'entrypoint'),
     );
-    group = requiredString(config, 'group');
     version = Version.parse(requiredString(package.manifest, 'version'));
     miniApp = config['mini_app'] == null
         ? null
@@ -201,7 +179,6 @@ final class DynamicModuleConfiguration {
 
   final WorkspacePackage package;
   late final File entrypoint;
-  late final String group;
   late final Version version;
   late final MiniAppPackageConfiguration? miniApp;
 
@@ -214,7 +191,6 @@ final class DynamicModuleConfiguration {
     'package': package.name,
     'directory': p.relative(package.directory.path, from: workspace.path),
     'entrypoint': p.relative(entrypoint.path, from: workspace.path),
-    'group': group,
     'version': version.toString(),
     'libraryPrefix': libraryPrefix,
     'bytecode': 'modules/$bytecodeFileName',

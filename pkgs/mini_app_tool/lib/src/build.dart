@@ -24,7 +24,7 @@ final class BuildPlan {
   }) : toolchain = DdmToolchain(flutterRoot, mode) {
     if (modules.isEmpty)
       throw const FormatException(
-        'No dynamic modules match the selected groups.',
+        'No dynamic modules are declared in this workspace.',
       );
     final buildRoot = p.join(workspace.root.path, 'build');
     if (!p.isWithin(buildRoot, output.path)) {
@@ -48,7 +48,7 @@ final class BuildPlan {
       )) {
         throw FormatException(
           'dev_repository.initial_versions selects ${entry.key}/${entry.value}, '
-          'which is not a packaged App version in the selected groups.',
+          'which is not a packaged App version in this workspace.',
         );
       }
       initialVersions[entry.key] = entry.value;
@@ -361,12 +361,9 @@ final class DdmToolchain {
       if (!input.existsSync())
         throw FormatException('Required build input not found: ${input.path}');
     }
-    if (p.equals(root.path, p.join(workspace.root.path, 'flutter'))) {
-      final marker = File(
-        p.join(workspace.root.path, '.flutter-source-revision'),
-      );
-      if (!marker.existsSync() ||
-          marker.readAsStringSync().trim() != flutterRevision) {
+    final marker = File(p.join(root.parent.path, '.flutter-source-revision'));
+    if (p.basename(root.path) == 'flutter' && marker.existsSync()) {
+      if (marker.readAsStringSync().trim() != flutterRevision) {
         throw const FormatException(
           'Flutter source revision marker does not match the pinned toolchain.',
         );

@@ -8,5 +8,6 @@ environment:
 resolution: workspace
 
 dependencies:
-  host_api: any
+  host_api:
+    path: ../../host_api
   mini_app_sdk: any

@@ -8,7 +8,8 @@ environment:
 resolution: workspace
 
 dependencies:
-  dynamic_modules: any
+  dynamic_modules:
+    path: ../dynamic_modules
   flutter:
     sdk: flutter
   mini_app_protocol: any

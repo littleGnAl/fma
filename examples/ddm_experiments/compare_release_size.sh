@@ -10,7 +10,7 @@ FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
 ASSET_DIR="$APP_ROOT/assets/ddm"
 BUILD_APP="$APP_ROOT/build/ios/iphoneos/Runner.app"
 OUTPUT_ROOT="$WORKSPACE_ROOT/build/size_comparison"
-MODULE_OUTPUT="$WORKSPACE_ROOT/build/mini_apps/ddm_experiments_host/release/modules"
+MODULE_OUTPUT="$SCRIPT_DIR/build/mini_apps/ddm_experiments_host/release/modules"
 RELEASE_CACHE="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release"
 RELEASE_CACHE_BACKUP="$FLUTTER_ROOT/bin/cache/artifacts/engine/ios-release.standard"
 STATIC_OUTPUT="$OUTPUT_ROOT/static_standard"
@@ -170,8 +170,14 @@ build_release() {
 
 compile_modules() {
   local interface="$1"
+  (
+    cd "$SCRIPT_DIR"
+    "$FLUTTER_WRAPPER" flutter pub get
+  )
   "$WORKSPACE_ROOT/tool/mini_app.sh" build \
-    --host examples/ddm_experiments/host \
+    --workspace "$SCRIPT_DIR" \
+    --host host \
+    --flutter-root "$FLUTTER_ROOT" \
     --mode release \
     --interface "$(basename "$interface")"
   local bytecode

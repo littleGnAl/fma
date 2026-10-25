@@ -6,7 +6,6 @@ version: 1.0.0
 flutter_mini_app:
   module:
     entrypoint: lib/module.dart
-    group: mini_apps
     mini_app:
       app_id: hello
       build_id: mvp.1

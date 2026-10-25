@@ -15,7 +15,7 @@ examples/
   mini_app_host/     SDK 宿主及真实 DDM 集成验收
   mini_apps/         hello v1/v2 与普通共享 Dart 包
   host_api/          示例宿主开放的 Flutter API facade
-  ddm_experiments/   独立实验宿主、原始模块、Release 体积对比
+  ddm_experiments/   独立 workspace，包含实验宿主、原始模块和体积对比
 tool/
   mini_app.sh        构建工具入口
   test.sh            分析与 package 测试
@@ -26,6 +26,8 @@ pubspec.yaml         Dart workspace 成员清单
 ```
 
 宿主只保留配置与示例业务，通用准备、缓存、版本会话、路由、组件引用和资源释放仍在 SDK 内部。此次目录整理不改变 MiniApp 协议。
+
+一个 workspace 对应一个宿主，构建其全部带标记的模块。根 workspace 包含 MiniApp 宿主和 hello 模块；原始 DDM 实验在 `examples/ddm_experiments/` 独立维护 workspace。`dynamic_modules` 与 `host_api` 是两边通过 path dependency 复用的普通包。
 
 ## 环境与验证
 
@@ -44,7 +46,7 @@ PUB_HOSTED_URL=https://pub.flutter-io.cn ./flutter/bin/cache/dart-sdk/bin/dart p
 ./examples/mini_app_host/tool/test_mini_app_mvp.sh
 ```
 
-最后一项会构建并安装示例，验证在线下载、真实 DDM 页面与组件、版本更新/回退及重启后的离线缓存。可通过 `SIMULATOR_ID=<udid>` 指定验收模拟器。
+`tool/test.sh` 为主项目和实验 workspace 分别解析依赖，并覆盖 SDK、构建工具及两边示例的静态分析。最后一项会构建并安装 MiniApp 示例，验证在线下载、真实 DDM 页面与组件、版本更新/回退及重启后的离线缓存。可通过 `SIMULATOR_ID=<udid>` 指定验收模拟器。
 
 Flutter 命令使用 `./tool/use_ios_ddm.sh flutter ...`，避免普通 Flutter 工具覆盖 DDM Engine。源码归档的 Flutter 版本显示为 `0.0.0-unknown`；根 pubspec 保留原有 `leak_tracker_flutter_testing: 3.0.10` override，不修改 Flutter 源码。
 
@@ -60,7 +62,6 @@ resolution: workspace
 flutter_mini_app:
   module:
     entrypoint: lib/module.dart
-    group: mini_apps
     mini_app:
       app_id: shop
       build_id: release.1
@@ -70,21 +71,20 @@ flutter_mini_app:
 
 同时把 package 路径加入根 `pubspec.yaml` 的 `workspace`。普通依赖包不加标记，不会被单独编译；它们按 Dart 的依赖规则进入宿主或模块。模块入口仍需要 `@pragma('dyn-module:entry-point')`。
 
-宿主通过自己的声明选择编译组：
+宿主声明入口与 dynamic interface：
 
 ```yaml
 flutter_mini_app:
   host:
     entrypoint: lib/main.dart
     interface: dynamic_interface_mini_app.yaml
-    groups: [mini_apps]
     host_api_version: 2
   dev_repository:
     initial_versions:
       shop: 1.0.0
 ```
 
-`dev_repository` 与 `host` 同级，属于宿主的开发仓库配置，不属于模块。`initial_versions` 可选；未指定的 App 使用本次构建选中版本中的最低语义化版本。它只指定本地仓库启动时的发布版本，不进入 `.fmp`，不控制终端会话或版本晋升。当前 hello 示例在 [宿主 pubspec](examples/mini_app_host/pubspec.yaml) 中指定初始版本 `1.0.0`。
+`dev_repository` 与 `host` 同级，属于宿主的开发仓库配置，不属于模块。`initial_versions` 可选；未指定的 App 使用本次构建版本中的最低语义化版本。它只指定本地仓库启动时的发布版本，不进入 `.fmp`，不控制终端会话或版本晋升。当前 hello 示例在 [宿主 pubspec](examples/mini_app_host/pubspec.yaml) 中指定初始版本 `1.0.0`。
 
 工具不包含任何模块名或 App ID 的编译清单：
 
@@ -97,7 +97,7 @@ export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
 ./tool/mini_app.sh serve --repository build/mini_apps/ddm_app/debug/repository
 ```
 
-同组新增带标记的 workspace 包，下次构建会自动包含，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的本地发布目录。
+新增带标记的 workspace 包，下次构建会自动包含，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的本地发布目录。
 
 默认输出位于 `build/mini_apps/<宿主 package 名>/<debug|release>/`，包含 `build.json`、`host.dill`、`modules/`、`runtime_id`、`runtime_compatibility.txt`，以及可选的 `repository/`。完整字段、校验和选项见 [构建工具协议](pkgs/mini_app_tool/README.md)。
 

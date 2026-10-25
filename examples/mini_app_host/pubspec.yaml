@@ -13,17 +13,18 @@ flutter_mini_app:
   host:
     entrypoint: lib/main.dart
     interface: dynamic_interface_mini_app.yaml
-    groups: [mini_apps]
     host_api_version: 2
   dev_repository:
     initial_versions:
       hello: 1.0.0
 
 dependencies:
-  dynamic_modules: any
+  dynamic_modules:
+    path: ../../pkgs/dynamic_modules
   flutter:
     sdk: flutter
-  host_api: any
+  host_api:
+    path: ../host_api
   mini_app_protocol: any
   mini_app_sdk: any
 

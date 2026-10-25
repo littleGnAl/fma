@@ -13,36 +13,31 @@ void main() {
   setUp(() => workspace = _Workspace());
   tearDown(() => workspace.root.deleteSync(recursive: true));
 
-  test(
-    'build rejects a mistyped group instead of silently building a subset',
-    () async {
-      workspace.addModule('weather', group: 'apps');
+  test('build rejects the removed group option', () async {
+    workspace.addModule('weather');
 
-      final result = await workspace.run([
-        'build',
-        '--host',
-        'host',
-        '--group',
-        'apps,appz',
-        '--dry-run',
-      ]);
+    final result = await workspace.run([
+      'build',
+      '--host',
+      'host',
+      '--group',
+      'apps,appz',
+      '--dry-run',
+    ]);
 
-      expect(result.code, 1);
-      expect(result.errors, contains('appz'));
-      expect(
-        workspace
-            .file('build/mini_apps/test_host/debug/build.json')
-            .existsSync(),
-        isFalse,
-      );
-    },
-  );
+    expect(result.code, 1);
+    expect(result.errors, contains('Could not find an option named "--group"'));
+    expect(
+      workspace.file('build/mini_apps/test_host/debug/build.json').existsSync(),
+      isFalse,
+    );
+  });
 
   test(
-    'list discovers only marked workspace packages in the selected group',
+    'list discovers all marked workspace packages for the single host',
     () async {
       workspace.addModule('weather');
-      workspace.addModule('calculator', group: 'experiments');
+      workspace.addModule('calculator');
       workspace.addModule('shared', marked: false);
       workspace.write(
         'build/ignored/pubspec.yaml',
@@ -50,7 +45,7 @@ void main() {
           'name': 'ignored',
           'version': '1.0.0',
           'flutter_mini_app': {
-            'module': {'entrypoint': 'lib/module.dart', 'group': 'apps'},
+            'module': {'entrypoint': 'lib/module.dart'},
           },
         }),
       );
@@ -61,8 +56,72 @@ void main() {
 
       final selected = await workspace.run(['list', '--host', 'host']);
       expect(selected.code, 0, reason: selected.errors);
-      expect(_packages(selected.output), ['weather']);
+      expect(_packages(selected.output), ['calculator', 'weather']);
+      for (final module
+          in (jsonDecode(selected.output) as Map)['modules'] as List) {
+        expect((module as Map).containsKey('group'), isFalse);
+      }
     },
+  );
+
+  for (final obsolete in [
+    (
+      directory: 'modules/weather',
+      section: 'module',
+      key: 'group',
+      value: 'apps',
+    ),
+    (directory: 'host', section: 'host', key: 'groups', value: ['apps']),
+  ]) {
+    test(
+      'build rejects obsolete ${obsolete.section}.${obsolete.key}',
+      () async {
+        workspace.addModule('weather');
+        workspace.editPubspec(obsolete.directory, (pubspec) {
+          ((pubspec['flutter_mini_app'] as Map)[obsolete.section]
+                  as Map)[obsolete.key] =
+              obsolete.value;
+        });
+        final result = await workspace.run([
+          'build',
+          '--host',
+          'host',
+          '--dry-run',
+        ]);
+        expect(result.code, 1);
+        expect(
+          result.errors,
+          contains('Unknown configuration keys: {${obsolete.key}}'),
+        );
+      },
+    );
+  }
+
+  test(
+    'a single-host workspace can use a pinned archive outside its root',
+    () async {
+      workspace.addModule('weather');
+      await workspace.usePinnedToolchain();
+      final flutterRoot = Directory(p.join(workspace.root.path, 'flutter'))
+          .resolveSymbolicLinksSync();
+
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--flutter-root',
+        flutterRoot,
+      ]);
+
+      expect(result.code, 0, reason: result.errors);
+      expect(
+        workspace
+            .file('build/mini_apps/test_host/debug/modules/weather.bytecode')
+            .lengthSync(),
+        greaterThan(0),
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test(
@@ -203,17 +262,10 @@ void main() {
   for (final initial in [
     {'missing_app': '1.2.3'},
     {'forecast': '9.9.9'},
-    {'forecast': '2.0.0'},
   ]) {
     test('build rejects unavailable initial versions: $initial', () async {
       final app = {'app_id': 'forecast', 'build_id': 'release.1'};
       workspace.addModule('weather', miniApp: app);
-      workspace.addModule(
-        'weather_experimental',
-        version: '2.0.0',
-        group: 'experiments',
-        miniApp: app,
-      );
       workspace.setDevRepository({'initial_versions': initial});
 
       for (final suffix in [
@@ -229,7 +281,7 @@ void main() {
         expect(result.code, 1);
         expect(
           result.errors,
-          contains('not a packaged App version in the selected groups'),
+          contains('not a packaged App version in this workspace'),
         );
       }
       expect(
@@ -578,7 +630,6 @@ class _Workspace {
           'host': {
             'entrypoint': 'lib/main.dart',
             'interface': 'interface.yaml',
-            'groups': ['apps'],
             'host_api_version': 2,
           },
         },
@@ -602,7 +653,6 @@ class _Workspace {
 
   void addModule(
     String name, {
-    String group = 'apps',
     String version = '1.2.3',
     bool marked = true,
     Map<String, Object?>? miniApp,
@@ -617,7 +667,6 @@ class _Workspace {
           'flutter_mini_app': {
             'module': {
               'entrypoint': 'lib/module.dart',
-              'group': group,
               if (miniApp != null) 'mini_app': miniApp,
             },
           },

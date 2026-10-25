@@ -6,7 +6,6 @@ version: 1.0.0
 flutter_mini_app:
   module:
     entrypoint: lib/module.dart
-    group: experiments
 
 environment:
   sdk: '>=3.14.0-143.0.dev <4.0.0'
@@ -14,4 +13,5 @@ environment:
 resolution: workspace
 
 dependencies:
-  host_api: any
+  host_api:
+    path: ../../host_api

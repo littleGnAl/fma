@@ -24,7 +24,6 @@ Future<int> runMiniAppTool(
   final parser = ArgParser()
     ..addOption('workspace', defaultsTo: '.')
     ..addOption('host')
-    ..addMultiOption('group')
     ..addOption('mode', defaultsTo: 'debug', allowed: ['debug', 'release'])
     ..addOption('flutter-root')
     ..addOption('output')
@@ -66,10 +65,7 @@ Future<int> runMiniAppTool(
             entrypoint: options.option('entrypoint'),
             interface: options.option('interface'),
           );
-    final groups = options.multiOption('group').toSet();
-    final modules = workspace.modules(
-      groups.isEmpty ? host?.groups ?? {} : groups,
-    );
+    final modules = workspace.modules();
     if (command == 'list') {
       out.writeln(
         const JsonEncoder.withIndent('  ').convert({
