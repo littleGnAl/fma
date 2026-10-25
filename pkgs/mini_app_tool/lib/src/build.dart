@@ -6,7 +6,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:mini_app_protocol/mini_app_protocol.dart';
 import 'package:path/path.dart' as p;
 
-import 'workspace.dart';
+import 'project.dart';
 
 typedef CommandRunner = Future<ProcessResult> Function(
   String executable,
@@ -15,7 +15,6 @@ typedef CommandRunner = Future<ProcessResult> Function(
 
 final class BuildPlan {
   BuildPlan({
-    required this.workspace,
     required this.host,
     required this.modules,
     required this.mode,
@@ -24,30 +23,29 @@ final class BuildPlan {
   }) : toolchain = DdmToolchain(flutterRoot, mode) {
     if (modules.isEmpty)
       throw const FormatException(
-        'No dynamic modules are declared in this workspace.',
+        'Specify at least one --module <project directory>.',
       );
-    final buildRoot = p.join(workspace.root.path, 'build');
+    final buildRoot = p.join(host.package.directory.path, 'build');
     if (!p.isWithin(buildRoot, output.path)) {
       throw const FormatException(
-        'Build output must be a subdirectory of workspace/build.',
+        'Build output must be a subdirectory of host/build.',
       );
     }
   }
 
-  final BuildWorkspace workspace;
   final HostConfiguration host;
   final List<DynamicModuleConfiguration> modules;
   final String mode;
   final Directory output;
   final DdmToolchain toolchain;
 
-  List<String> _commonArguments() => [
+  List<String> _commonArguments(File packageConfig) => [
     '--target',
     'flutter',
     '--platform',
     toolchain.platform.path,
     '--packages',
-    p.join(workspace.root.path, '.dart_tool/package_config.json'),
+    packageConfig.path,
     '-Ddart.vm.profile=false',
     '-Ddart.vm.product=${mode == 'release'}',
   ];
@@ -56,7 +54,7 @@ final class BuildPlan {
     [
       toolchain.aotRuntime.path,
       toolchain.genKernel.path,
-      ..._commonArguments(),
+      ..._commonArguments(host.package.packageConfig),
       '--no-aot',
       '--no-embed-sources',
       '--dynamic-interface',
@@ -69,7 +67,7 @@ final class BuildPlan {
       [
         toolchain.aotRuntime.path,
         toolchain.dart2bytecode.path,
-        ..._commonArguments(),
+        ..._commonArguments(module.package.packageConfig),
         '--import-dill',
         p.join(directory.path, 'host.dill'),
         '--validate',
@@ -88,9 +86,47 @@ final class BuildPlan {
     'host': host.package.name,
     'mode': mode,
     'output': output.path,
-    'modules': modules.map((module) => module.toJson(workspace.root)).toList(),
-    'commands': commands(output),
+    'modules': modules
+        .map((module) => module.toJson(host.package.directory))
+        .toList(),
+    'dependencyCommands': [
+      for (final package in _packages) _pubGetCommand(package),
+    ],
   };
+
+  List<BuildPackage> get _packages => [
+    host.package,
+    ...modules.map((module) => module.package),
+  ];
+
+  List<String> _pubGetCommand(BuildPackage package) => [
+    toolchain.dart.path,
+    'pub',
+    '--directory',
+    package.directory.path,
+    'get',
+  ];
+
+  Future<void> _prepareDependencies(CommandRunner run, StringSink log) async {
+    for (final package in _packages) {
+      log.writeln('Resolving dependencies for ${package.name}...');
+      final command = _pubGetCommand(package);
+      final result = await run(command.first, command.sublist(1));
+      if (result.exitCode != 0) {
+        throw ProcessException(
+          command.first,
+          command.sublist(1),
+          '${result.stdout}\n${result.stderr}',
+          result.exitCode,
+        );
+      }
+      if (!package.packageConfig.existsSync()) {
+        throw FormatException(
+          'pub get did not produce package configuration for ${package.name}.',
+        );
+      }
+    }
+  }
 
   Future<void> execute({
     required CommandRunner run,
@@ -103,8 +139,9 @@ final class BuildPlan {
         'Set MINI_APP_DEV_SIGNING_KEY to sign development .fmp packages.',
       );
     }
-    final inputHashes = await toolchain.verify(workspace, run);
+    final inputHashes = await toolchain.verify(run);
     _checkOutputOwnership();
+    await _prepareDependencies(run, log);
     output.parent.createSync(recursive: true);
     final staging = output.parent.createTempSync('.mini-app-build-');
     try {
@@ -137,9 +174,7 @@ final class BuildPlan {
           File(p.join(staging.path, 'host.dill')),
         ),
         'dynamicInterfaceSha256': await hashFile(host.interface),
-        'packageConfigSha256': await hashFile(
-          File(p.join(workspace.root.path, '.dart_tool/package_config.json')),
-        ),
+        'packageConfigSha256': await hashFile(host.package.packageConfig),
         'dartVmProfile': 'false',
         'dartVmProduct': '${mode == 'release'}',
         'hostApiVersion': '${host.hostApiVersion}',
@@ -151,7 +186,7 @@ final class BuildPlan {
           .writeAsStringSync('$runtimeId\n');
       await _writeRepository(staging, runtimeId, signingKey);
       final inventory = describe()
-        ..remove('commands')
+        ..remove('dependencyCommands')
         ..['generator'] = 'mini_app_tool'
         ..['runtimeId'] = runtimeId;
       File(p.join(staging.path, 'build.json')).writeAsStringSync(
@@ -170,7 +205,7 @@ final class BuildPlan {
     while (!ancestor.existsSync()) {
       ancestor = ancestor.parent;
     }
-    final actualRoot = workspace.root.resolveSymbolicLinksSync();
+    final actualRoot = host.package.directory.resolveSymbolicLinksSync();
     final actualAncestor = ancestor.resolveSymbolicLinksSync();
     final actualOutput = p.join(
       actualAncestor,
@@ -178,7 +213,7 @@ final class BuildPlan {
     );
     if (!p.isWithin(p.join(actualRoot, 'build'), actualOutput)) {
       throw const FormatException(
-        'Output parent points outside the workspace build directory.',
+        'Output parent points outside the host build directory.',
       );
     }
     final type = FileSystemEntity.typeSync(output.path, followLinks: false);
@@ -305,6 +340,7 @@ final class DdmToolchain {
   final Directory root;
   final String mode;
   File file(String path) => File(p.join(root.path, path));
+  File get dart => file('bin/cache/dart-sdk/bin/dart');
   File get aotRuntime => file('bin/cache/dart-sdk/bin/dartaotruntime');
   File get genKernel =>
       file('bin/cache/dart-sdk/bin/snapshots/gen_kernel_aot.dart.snapshot');
@@ -319,11 +355,9 @@ final class DdmToolchain {
         : 'bin/cache/artifacts/engine/ios-release/Flutter.xcframework/ios-arm64/Flutter.framework/Flutter',
   );
 
-  Future<Map<String, String>> verify(
-    BuildWorkspace workspace,
-    CommandRunner run,
-  ) async {
+  Future<Map<String, String>> verify(CommandRunner run) async {
     for (final input in [
+      dart,
       aotRuntime,
       genKernel,
       dart2bytecode,
@@ -332,7 +366,6 @@ final class DdmToolchain {
       file('DEPS'),
       file('bin/cache/engine.stamp'),
       file('bin/cache/dart-sdk/revision'),
-      File(p.join(workspace.root.path, '.dart_tool/package_config.json')),
     ]) {
       if (!input.existsSync())
         throw FormatException('Required build input not found: ${input.path}');

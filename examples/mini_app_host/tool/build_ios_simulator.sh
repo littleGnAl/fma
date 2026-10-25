@@ -5,7 +5,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 APP_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$APP_ROOT/../.." >/dev/null 2>&1 && pwd)"
-BUILD_DIR="$WORKSPACE_ROOT/build/mini_apps/ddm_app/debug"
 source "$SCRIPT_DIR/mini_app_mvp_config.sh"
 FLUTTER_WRAPPER="$WORKSPACE_ROOT/tool/use_ios_ddm.sh"
 FLUTTER_ROOT="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}"
@@ -36,7 +35,9 @@ cd "$APP_ROOT"
 "$FLUTTER_WRAPPER" flutter pub get
 
 if [[ "${SKIP_DDM_BYTECODE_BUILD:-false}" != true ]]; then
-  "$WORKSPACE_ROOT/tool/mini_app.sh" build --host examples/mini_app_host \
+  "$WORKSPACE_ROOT/tool/mini_app.sh" build --host "$APP_ROOT" \
+    --module "$WORKSPACE_ROOT/examples/mini_apps/hello_v1" \
+    --module "$WORKSPACE_ROOT/examples/mini_apps/hello_v2" \
     --interface "${INTERFACE#"$APP_ROOT/"}"
 fi
 

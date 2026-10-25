@@ -2,7 +2,7 @@
 
 保留最初的两个逻辑模块、动态 StatelessWidget / StatefulWidget，以及静态链接与 DDM 的 Release 体积对比。`examples/ddm_experiments/` 是独立 Dart workspace，只有 `host/` 一个宿主，与根 MiniApp workspace 分别解析依赖和构建。
 
-`feature_hello`、`feature_math` 和 `feature_widget` 通过各自 pubspec 中的 `flutter_mini_app.module` 标记参与构建；工具遍历本 workspace 的全部标记模块。新动态实验模块只需注册为 workspace 成员并添加标记，工具和动态加载入口都不枚举模块名。`dynamic_modules` 与 `host_api` 通过普通 path dependency 复用。静态基线 `host/lib/main_static.dart` 刻意显式导入对应业务，调整被对比的业务时需同步静态基线。
+`feature_hello`、`feature_math` 和 `feature_widget` 在各自 pubspec 中声明 `flutter_mini_app.module`，并由示例命令显式传入 `--module`。构建工具自动准备各工程的依赖，不按 workspace 成员清单发现模块；独立工程同样可以使用。`dynamic_modules` 与 `host_api` 通过普通 path dependency 复用。静态基线 `host/lib/main_static.dart` 刻意显式导入对应业务，调整被对比的业务时需同步静态基线。
 
 ## 构建与运行
 
@@ -10,13 +10,12 @@
 
 ```bash
 ./tool/use_ios_ddm.sh apply
-(
-  cd examples/ddm_experiments
-  ../../tool/use_ios_ddm.sh flutter pub get
-)
-./tool/mini_app.sh build --workspace examples/ddm_experiments \
-  --host host --flutter-root "$PWD/flutter"
-cp examples/ddm_experiments/build/mini_apps/ddm_experiments_host/debug/modules/*.bytecode \
+./tool/mini_app.sh build --host examples/ddm_experiments/host \
+  --module examples/ddm_experiments/feature_hello \
+  --module examples/ddm_experiments/feature_math \
+  --module examples/ddm_experiments/feature_widget \
+  --flutter-root "$PWD/flutter"
+cp examples/ddm_experiments/host/build/mini_apps/debug/modules/*.bytecode \
   examples/ddm_experiments/host/assets/ddm/
 
 cd examples/ddm_experiments/host
@@ -24,7 +23,7 @@ cd examples/ddm_experiments/host
   --extra-front-end-options=--dynamic-interface="$PWD/dynamic_interface_material_no_icons.yaml"
 ```
 
-可安装生成的 `host/build/ios/iphonesimulator/Runner.app` 并点击 Load dynamic modules。动态入口读取 Flutter AssetManifest，加载 `assets/ddm/` 下的所有 bytecode。删除实验模块标记后，也应移除该示例 assets 目录中对应的旧生成文件。
+可安装生成的 `host/build/ios/iphonesimulator/Runner.app` 并点击 Load dynamic modules。动态入口读取 Flutter AssetManifest，加载 `assets/ddm/` 下的所有 bytecode。移除某个模块的构建参数后，也应移除该示例 assets 目录中对应的旧生成文件。
 
 ## Dynamic interface
 
@@ -46,7 +45,7 @@ cd examples/ddm_experiments/host
 ./examples/ddm_experiments/compare_release_size.sh
 ```
 
-脚本保留标准 Engine 静态基线、DDM control、完整 Material、no-Icons、used-types 和 narrow 六组比较。每次需要 bytecode 时，脚本先解析实验 workspace 的依赖，再通过通用工具构建其中全部标记模块。
+脚本保留标准 Engine 静态基线、DDM control、完整 Material、no-Icons、used-types 和 narrow 六组比较。每次需要 bytecode 时，脚本显式传入上述三个实验模块，通用工具负责准备依赖并构建。
 
 产物在根目录 `build/size_comparison/`，包括各组 Runner.app、未签名 IPA、results.csv 和 report.md。脚本会重建这些生成产物并在退出时恢复原先的 Release Engine 状态。
 

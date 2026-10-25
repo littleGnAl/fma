@@ -9,7 +9,7 @@ pkgs/
   mini_app_sdk/       App、导航、共享组件及内部运行时实现
   mini_app_runtime/   兼容入口，转导出 SDK 宿主 API
   mini_app_protocol/  .fmp 格式、校验、签名协议
-  mini_app_tool/      workspace 发现、bytecode 编译、打包、本地仓库
+  mini_app_tool/      工程输入、bytecode 编译、打包、本地仓库
   dynamic_modules/   固定 Dart SDK 对应的 DDM loader
 examples/
   mini_app_host/     SDK 宿主及真实 DDM 集成验收
@@ -27,7 +27,7 @@ pubspec.yaml         Dart workspace 成员清单
 
 宿主只保留配置与示例业务，通用准备、缓存、版本会话、路由、组件引用和资源释放仍在 SDK 内部。此次目录整理不改变 MiniApp 协议。
 
-一个 workspace 对应一个宿主，构建其全部带标记的模块。根 workspace 包含 MiniApp 宿主和 hello 模块；原始 DDM 实验在 `examples/ddm_experiments/` 独立维护 workspace。`dynamic_modules` 与 `host_api` 是两边通过 path dependency 复用的普通包。
+构建时通过 `--host` 指定一个宿主工程，通过重复的 `--module` 指定本次编译的模块工程。工具不要求这些工程属于同一个 workspace。本仓库仍使用 Dart workspace 组织 MiniApp 示例和原始 DDM 实验；`dynamic_modules` 与 `host_api` 通过 path dependency 复用。
 
 ## 环境与验证
 
@@ -57,8 +57,6 @@ Flutter 命令使用 `./tool/use_ios_ddm.sh flutter ...`，避免普通 Flutter 
 ```yaml
 name: shop_app
 version: 1.0.0
-resolution: workspace
-
 flutter_mini_app:
   module:
     entrypoint: lib/module.dart
@@ -69,7 +67,7 @@ flutter_mini_app:
         logo.png: assets/logo.png
 ```
 
-同时把 package 路径加入根 `pubspec.yaml` 的 `workspace`。普通依赖包不加标记，不会被单独编译；它们按 Dart 的依赖规则进入宿主或模块。模块入口仍需要 `@pragma('dyn-module:entry-point')`。
+构建时通过 `--module` 指定该 package，不需要把业务模块加入宿主的 `dependencies`。普通依赖包不单独传入；构建工具自动执行宿主和模块工程的 `pub get`，复用 Dart 生成的依赖信息。模块入口仍需要 `@pragma('dyn-module:entry-point')`。
 
 宿主声明入口与 dynamic interface：
 
@@ -83,15 +81,20 @@ flutter_mini_app:
 
 构建只生成代码包和各版本的包清单。发布版本由服务端或示例脚本维护；本地服务启动时所有 App 都未发布，需显式发布后才能查询到下载元数据。
 
-工具不包含任何模块名或 App ID 的编译清单：
+通用工具按命令中的工程路径构建，不维护模块名或 App ID 的编译清单。以下示例显式传入 hello 的两个测试包：
 
 ```bash
-./tool/mini_app.sh list
-./tool/mini_app.sh build --host examples/mini_app_host --dry-run
+./tool/mini_app.sh list \
+  --module examples/mini_apps/hello_v1 --module examples/mini_apps/hello_v2
+./tool/mini_app.sh build --host examples/mini_app_host \
+  --module examples/mini_apps/hello_v1 --module examples/mini_apps/hello_v2 \
+  --dry-run
 
 export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
-./tool/mini_app.sh build --host examples/mini_app_host
-./tool/mini_app.sh serve --repository build/mini_apps/ddm_app/debug/repository
+./tool/mini_app.sh build --host examples/mini_app_host \
+  --module examples/mini_apps/hello_v1 --module examples/mini_apps/hello_v2
+./tool/mini_app.sh serve \
+  --repository examples/mini_app_host/build/mini_apps/debug/repository
 ```
 
 在另一终端发布示例的 hello `1.0.0`，再运行宿主：
@@ -102,9 +105,9 @@ curl -fsS -X POST 'http://127.0.0.1:8088/_admin/hello/active?version=1.0.0'
 
 服务重启后需重新发布。完整操作见 [MiniApp 宿主手动运行](examples/mini_app_host/README.md)；自动验收脚本会依次发布 v1、v2 并回退到 v1。
 
-新增带标记的 workspace 包，下次构建会自动包含，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的本地发布目录。
+新增模块时在命令中增加 `--module <工程目录>`，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的版本包清单。`list` 和 `--dry-run` 只检查输入、展示计划，不执行 `pub get` 或编译。
 
-默认输出位于 `build/mini_apps/<宿主 package 名>/<debug|release>/`，包含 `build.json`、`host.dill`、`modules/`、`runtime_id`、`runtime_compatibility.txt`，以及可选的 `repository/`。完整字段、校验和选项见 [构建工具协议](pkgs/mini_app_tool/README.md)。
+默认输出位于 `<宿主工程>/build/mini_apps/<debug|release>/`，包含 `build.json`、`host.dill`、`modules/`、`runtime_id`、`runtime_compatibility.txt`，以及可选的 `repository/`。完整字段、校验和选项见 [构建工具协议](pkgs/mini_app_tool/README.md)。
 
 ## 更多
 

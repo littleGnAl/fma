@@ -8,8 +8,10 @@
 
 ```bash
 export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
-./tool/mini_app.sh build --host examples/mini_app_host
-./tool/mini_app.sh serve --repository build/mini_apps/ddm_app/debug/repository
+./tool/mini_app.sh build --host examples/mini_app_host \
+  --module examples/mini_apps/hello_v1 --module examples/mini_apps/hello_v2
+./tool/mini_app.sh serve \
+  --repository examples/mini_app_host/build/mini_apps/debug/repository
 ```
 
 第二终端：
@@ -27,7 +29,7 @@ SIMULATOR_ID=<simulator-udid> \
 
 本地服务启动时所有 App 都未发布，查询发布元数据会返回 404；上面的 POST 显式发布 hello `1.0.0`。服务重启后需重新发布，也可通过同一端点切换到 `2.0.0` 或回退到 `1.0.0`。
 
-构建只生成包与版本清单，不选择发布版本。示例脚本从生成的 `build.json` 中读取 `feature_mini_app_hello_v1` 和 `feature_mini_app_hello_v2` 的版本，版本值仍来自各自 pubspec。只有示例流程知道这两个测试包及其发布顺序，通用编译/打包工具遍历全部标记包。
+构建工具自动执行宿主和模块工程的 `pub get`，只编译命令显式指定的模块，再生成包与版本清单，不选择发布版本。示例脚本从 `examples/mini_app_host/build/mini_apps/debug/build.json` 读取两个测试包的版本，版本值仍来自各自 pubspec。只有示例流程知道这两个测试包及其发布顺序，通用工具不包含测试包名单。
 
 ## 自动验收
 

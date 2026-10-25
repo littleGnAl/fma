@@ -4,85 +4,40 @@ import 'package:path/path.dart' as p;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:yaml/yaml.dart';
 
-final class BuildWorkspace {
-  BuildWorkspace._(this.root, this.packages);
-
-  factory BuildWorkspace.load(String path) {
-    final root = Directory(p.normalize(p.absolute(path)));
-    final manifest = readYamlMap(File(p.join(root.path, 'pubspec.yaml')));
-    final members = manifest['workspace'];
-    if (members is! List || members.isEmpty) {
-      throw const FormatException(
-        'The workspace pubspec must list its members.',
+List<DynamicModuleConfiguration> loadModules(List<String> paths) {
+  final modules = <DynamicModuleConfiguration>[];
+  final names = <String>{};
+  final directories = <String>{};
+  for (final path in paths) {
+    final package = BuildPackage.load(path);
+    if (!names.add(package.name) ||
+        !directories.add(package.directory.resolveSymbolicLinksSync())) {
+      throw FormatException('Duplicate module package: ${package.name}');
+    }
+    modules.add(DynamicModuleConfiguration(package));
+  }
+  modules.sort((a, b) => a.package.name.compareTo(b.package.name));
+  final prefixes = <String>{};
+  final versions = <String>{};
+  for (final module in modules) {
+    if (!prefixes.add(module.libraryPrefix)) {
+      throw FormatException(
+        'Duplicate library prefix: ${module.libraryPrefix}',
       );
     }
-    final packages = <WorkspacePackage>[];
-    final names = <String>{};
-    final directories = <String>{};
-    for (final member in members) {
-      if (member is! String || member.contains('*')) {
-        throw const FormatException('Use explicit workspace member paths.');
-      }
-      final directory = Directory(containedPath(root.path, member));
-      final package = WorkspacePackage(
-        directory,
-        readYamlMap(File(p.join(directory.path, 'pubspec.yaml'))),
+    final app = module.miniApp;
+    if (app == null) continue;
+    if (!versions.add('${app.appId}/${module.version}')) {
+      throw FormatException(
+        'Duplicate mini-app version: ${app.appId}/${module.version}',
       );
-      if (!names.add(package.name) || !directories.add(directory.path)) {
-        throw FormatException('Duplicate workspace package: ${package.name}');
-      }
-      packages.add(package);
     }
-    return BuildWorkspace._(root, packages);
   }
-
-  final Directory root;
-  final List<WorkspacePackage> packages;
-
-  HostConfiguration host(String path, {String? entrypoint, String? interface}) {
-    final absolute = p.normalize(p.absolute(root.path, path));
-    final matches = packages.where(
-      (package) => package.directory.path == absolute,
-    );
-    if (matches.length != 1) {
-      throw FormatException('Host must be a workspace package: $path');
-    }
-    return HostConfiguration(
-      matches.single,
-      entrypoint: entrypoint,
-      interface: interface,
-    );
-  }
-
-  List<DynamicModuleConfiguration> modules() {
-    final modules = <DynamicModuleConfiguration>[];
-    for (final package in packages) {
-      if (!package.configuration.containsKey('module')) continue;
-      modules.add(DynamicModuleConfiguration(package));
-    }
-    modules.sort((a, b) => a.package.name.compareTo(b.package.name));
-    final prefixes = <String>{};
-    final versions = <String>{};
-    for (final module in modules) {
-      if (!prefixes.add(module.libraryPrefix)) {
-        throw FormatException(
-          'Duplicate library prefix: ${module.libraryPrefix}',
-        );
-      }
-      final app = module.miniApp;
-      if (app == null) continue;
-      if (!versions.add('${app.appId}/${module.version}')) {
-        throw FormatException(
-          'Duplicate mini-app version: ${app.appId}/${module.version}',
-        );
-      }
-    }
-    return modules;
-  }
+  return modules;
 }
 
-final class WorkspacePackage {
-  WorkspacePackage(this.directory, this.manifest)
+final class BuildPackage {
+  BuildPackage(this.directory, this.manifest)
     : name = requiredString(manifest, 'name'),
       configuration = manifest.containsKey('flutter_mini_app')
           ? stringMap(manifest['flutter_mini_app'], 'flutter_mini_app')
@@ -103,10 +58,35 @@ final class WorkspacePackage {
     checkKeys(configuration, {'module', 'host'});
   }
 
+  factory BuildPackage.load(String path) {
+    final directory = Directory(p.normalize(p.absolute(path)));
+    return BuildPackage(
+      directory,
+      readYamlMap(File(p.join(directory.path, 'pubspec.yaml'))),
+    );
+  }
+
   final Directory directory;
   final Map<String, Object?> manifest;
   final Map<String, Object?> configuration;
   final String name;
+
+  File get packageConfig {
+    final local = File(
+      p.join(directory.path, '.dart_tool/package_config.json'),
+    );
+    if (local.existsSync() || manifest['resolution'] != 'workspace')
+      return local;
+    var ancestor = directory.parent;
+    while (true) {
+      final file = File(
+        p.join(ancestor.path, '.dart_tool/package_config.json'),
+      );
+      if (file.existsSync()) return file;
+      if (ancestor.parent.path == ancestor.path) return local;
+      ancestor = ancestor.parent;
+    }
+  }
 }
 
 final class HostConfiguration {
@@ -130,7 +110,7 @@ final class HostConfiguration {
     hostApiVersion = api as int;
   }
 
-  final WorkspacePackage package;
+  final BuildPackage package;
   late final File entrypoint;
   late final File interface;
   late final int hostApiVersion;
@@ -156,7 +136,7 @@ final class DynamicModuleConfiguration {
           );
   }
 
-  final WorkspacePackage package;
+  final BuildPackage package;
   late final File entrypoint;
   late final Version version;
   late final MiniAppPackageConfiguration? miniApp;
@@ -166,10 +146,10 @@ final class DynamicModuleConfiguration {
       : 'miniapp/${miniApp!.appId}/$version/${miniApp!.buildId}';
   String get bytecodeFileName => '${package.name}.bytecode';
 
-  Map<String, Object?> toJson(Directory workspace) => {
+  Map<String, Object?> toJson(Directory base) => {
     'package': package.name,
-    'directory': p.relative(package.directory.path, from: workspace.path),
-    'entrypoint': p.relative(entrypoint.path, from: workspace.path),
+    'directory': p.relative(package.directory.path, from: base.path),
+    'entrypoint': p.relative(entrypoint.path, from: base.path),
     'version': version.toString(),
     'libraryPrefix': libraryPrefix,
     'bytecode': 'modules/$bytecodeFileName',

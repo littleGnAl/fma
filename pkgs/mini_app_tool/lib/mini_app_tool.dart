@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'src/build.dart';
 import 'src/server.dart';
-import 'src/workspace.dart';
+import 'src/project.dart';
 
 export 'src/build.dart' show CommandRunner;
 
@@ -22,8 +22,8 @@ Future<int> runMiniAppTool(
   final err = errors ?? stderr;
   final env = environment ?? Platform.environment;
   final parser = ArgParser()
-    ..addOption('workspace', defaultsTo: '.')
     ..addOption('host')
+    ..addMultiOption('module', splitCommas: false)
     ..addOption('mode', defaultsTo: 'debug', allowed: ['debug', 'release'])
     ..addOption('flutter-root')
     ..addOption('output')
@@ -56,55 +56,65 @@ Future<int> runMiniAppTool(
     }
     if (command != 'list' && command != 'build')
       throw FormatException('Unknown command: $command');
-    final workspace = BuildWorkspace.load(options.option('workspace')!);
     final hostPath = options.option('host');
     final host = hostPath == null
         ? null
-        : workspace.host(
-            hostPath,
+        : HostConfiguration(
+            BuildPackage.load(hostPath),
             entrypoint: options.option('entrypoint'),
             interface: options.option('interface'),
           );
-    final modules = workspace.modules();
+    final modulePaths = options.multiOption('module');
+    if (modulePaths.isEmpty)
+      throw const FormatException(
+        'Specify at least one --module <project directory>.',
+      );
+    final modules = loadModules(modulePaths);
     if (command == 'list') {
       out.writeln(
         const JsonEncoder.withIndent('  ').convert({
           'modules': modules
-              .map((module) => module.toJson(workspace.root))
+              .map(
+                (module) =>
+                    module.toJson(host?.package.directory ?? Directory.current),
+              )
               .toList(),
         }),
       );
       return 0;
     }
     if (host == null)
-      throw const FormatException(
-        'build requires --host <workspace package path>.',
-      );
+      throw const FormatException('build requires --host <project directory>.');
     final mode = options.option('mode')!;
     final plan = BuildPlan(
-      workspace: workspace,
       host: host,
       modules: modules,
       mode: mode,
       output: Directory(
         p.normalize(
           p.absolute(
-            workspace.root.path,
-            options.option('output') ??
-                'build/mini_apps/${host.package.name}/$mode',
+            host.package.directory.path,
+            options.option('output') ?? 'build/mini_apps/$mode',
           ),
         ),
       ),
       flutterRoot: p.absolute(
-        workspace.root.path,
-        options.option('flutter-root') ?? env['FLUTTER_ROOT'] ?? 'flutter',
+        options.option('flutter-root') ??
+            env['FLUTTER_ROOT'] ??
+            p.join(p.dirname(Platform.resolvedExecutable), '../../../..'),
       ),
     );
     if (options.flag('dry-run')) {
       out.writeln(const JsonEncoder.withIndent('  ').convert(plan.describe()));
     } else {
       await plan.execute(
-        run: runCommand ?? Process.run,
+        run:
+            runCommand ??
+            (executable, arguments) => Process.run(
+              executable,
+              arguments,
+              environment: {...env, 'FLUTTER_ROOT': plan.toolchain.root.path},
+            ),
         log: out,
         signingKey: env['MINI_APP_DEV_SIGNING_KEY'],
       );

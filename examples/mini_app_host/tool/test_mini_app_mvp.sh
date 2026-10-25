@@ -5,18 +5,19 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 APP_ROOT="$(cd "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 WORKSPACE_ROOT="$(cd "$APP_ROOT/../.." >/dev/null 2>&1 && pwd)"
-BUILD_DIR="$WORKSPACE_ROOT/build/mini_apps/ddm_app/debug"
 DART="$WORKSPACE_ROOT/flutter/bin/cache/dart-sdk/bin/dart"
 DDM_WRAPPER="$WORKSPACE_ROOT/tool/use_ios_ddm.sh"
-REPOSITORY="$BUILD_DIR/repository"
 source "$SCRIPT_DIR/mini_app_mvp_config.sh"
+REPOSITORY="$BUILD_DIR/repository"
 
 export PUB_HOSTED_URL="${PUB_HOSTED_URL:-https://pub.flutter-io.cn}"
 
 cd "$WORKSPACE_ROOT"
 "$DDM_WRAPPER" apply
 "$WORKSPACE_ROOT/tool/test.sh"
-"$WORKSPACE_ROOT/tool/mini_app.sh" build --host examples/mini_app_host
+"$WORKSPACE_ROOT/tool/mini_app.sh" build --host "$APP_ROOT" \
+  --module "$WORKSPACE_ROOT/examples/mini_apps/hello_v1" \
+  --module "$WORKSPACE_ROOT/examples/mini_apps/hello_v2"
 load_demo_versions
 
 RUNTIME_ID="$(<"$BUILD_DIR/runtime_id")"
