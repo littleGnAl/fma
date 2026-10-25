@@ -199,131 +199,53 @@ void main() {
     );
   });
 
-  test('development repository selects an initial version independently of modules', () async {
-    final app = {'app_id': 'forecast', 'build_id': 'release.7'};
-    workspace.addModule('weather_old', version: '1.2.0', miniApp: app);
-    workspace.addModule('weather_new', version: '1.10.0', miniApp: app);
-    workspace.setDevRepository({
-      'initial_versions': {'forecast': '1.10.0'},
-    });
-
-    final plan = await workspace.run(['build', '--host', 'host', '--dry-run']);
-    expect(plan.code, 0, reason: plan.errors);
-    final inventory = jsonDecode(plan.output) as Map;
-    expect(inventory['devRepository'], {
-      'initialVersions': {'forecast': '1.10.0'},
-    });
-    for (final module in inventory['modules'] as List) {
-      expect((module['miniApp'] as Map).containsKey('initial'), isFalse);
-    }
-
-    await workspace.usePinnedToolchain();
-    final result = await workspace.run(
-      ['build', '--host', 'host'],
-      environment: {'MINI_APP_DEV_SIGNING_KEY': 'test-only-signing-key'},
-    );
-    expect(result.code, 0, reason: result.errors);
-    final catalog = jsonDecode(
-      workspace
-          .file(
-            'build/mini_apps/test_host/debug/repository/releases/forecast.versions.json',
-          )
-          .readAsStringSync(),
-    ) as Map;
-    expect(catalog['initialActiveVersion'], '1.10.0');
-    expect((catalog['releases'] as Map).keys, containsAll(['1.2.0', '1.10.0']));
-  }, timeout: const Timeout(Duration(minutes: 2)));
-
   test(
-    'unspecified Apps start at their lowest selected semantic version',
+    'build inventories all package versions without selecting a release',
     () async {
       final app = {'app_id': 'forecast', 'build_id': 'release.7'};
-      workspace.addModule('weather_new', version: '1.10.0', miniApp: app);
       workspace.addModule('weather_old', version: '1.2.0', miniApp: app);
-      workspace.addModule(
-        'calendar',
-        miniApp: {'app_id': 'calendar', 'build_id': 'release.1'},
-      );
-
-      final result = await workspace.run([
+      workspace.addModule('weather_new', version: '1.10.0', miniApp: app);
+      final plan = await workspace.run([
         'build',
         '--host',
         'host',
         '--dry-run',
       ]);
-
-      expect(result.code, 0, reason: result.errors);
-      expect((jsonDecode(result.output) as Map)['devRepository'], {
-        'initialVersions': {'forecast': '1.2.0', 'calendar': '1.2.3'},
-      });
-    },
-  );
-
-  for (final initial in [
-    {'missing_app': '1.2.3'},
-    {'forecast': '9.9.9'},
-  ]) {
-    test('build rejects unavailable initial versions: $initial', () async {
-      final app = {'app_id': 'forecast', 'build_id': 'release.1'};
-      workspace.addModule('weather', miniApp: app);
-      workspace.setDevRepository({'initial_versions': initial});
-
-      for (final suffix in [
-        <String>['--dry-run'],
-        <String>[],
-      ]) {
-        final result = await workspace.run([
-          'build',
-          '--host',
-          'host',
-          ...suffix,
-        ]);
-        expect(result.code, 1);
-        expect(
-          result.errors,
-          contains('not a packaged App version in this workspace'),
-        );
+      expect(plan.code, 0, reason: plan.errors);
+      final inventory = jsonDecode(plan.output) as Map;
+      expect(inventory.containsKey('devRepository'), isFalse);
+      for (final module in inventory['modules'] as List) {
+        expect((module['miniApp'] as Map).containsKey('initial'), isFalse);
       }
-      expect(
-        Directory(p.join(workspace.root.path, 'build')).existsSync(),
-        isFalse,
-      );
-    });
-  }
 
-  for (final configuration in [
-    null,
-    {'initial_version': '1.2.3'},
-    {'initial_versions': null},
-    {
-      'initial_versions': ['forecast'],
+      await workspace.usePinnedToolchain();
+      final result = await workspace.run(
+        ['build', '--host', 'host'],
+        environment: {'MINI_APP_DEV_SIGNING_KEY': 'test-only-signing-key'},
+      );
+      expect(result.code, 0, reason: result.errors);
+      final catalog = jsonDecode(
+        workspace
+            .file(
+              'build/mini_apps/test_host/debug/repository/releases/forecast.versions.json',
+            )
+            .readAsStringSync(),
+      ) as Map;
+      expect(catalog.containsKey('initialActiveVersion'), isFalse);
+      expect(catalog.containsKey('active'), isFalse);
+      expect(
+        (catalog['releases'] as Map).keys,
+        containsAll(['1.2.0', '1.10.0']),
+      );
+      final builtInventory = jsonDecode(
+        workspace
+            .file('build/mini_apps/test_host/debug/build.json')
+            .readAsStringSync(),
+      ) as Map;
+      expect(builtInventory.containsKey('devRepository'), isFalse);
     },
-    {
-      'initial_versions': {'forecast': true},
-    },
-    {
-      'initial_versions': {'forecast': 'latest'},
-    },
-  ]) {
-    test(
-      'build rejects malformed development repository: $configuration',
-      () async {
-        workspace.addModule('weather');
-        workspace.setDevRepository(configuration);
-        final result = await workspace.run([
-          'build',
-          '--host',
-          'host',
-          '--dry-run',
-        ]);
-        expect(result.code, 1);
-        expect(
-          Directory(p.join(workspace.root.path, 'build')).existsSync(),
-          isFalse,
-        );
-      },
-    );
-  }
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   for (final migration in [
     (
@@ -356,7 +278,7 @@ void main() {
   }
 
   test(
-    'module initial flag directs migration to the host development repository',
+    'module initial flag rejects publication state in build configuration',
     () async {
       workspace.addModule(
         'weather',
@@ -368,22 +290,32 @@ void main() {
       );
       final result = await workspace.run(['list']);
       expect(result.code, 1);
-      expect(
-        result.errors,
-        contains('flutter_mini_app.dev_repository.initial_versions'),
-      );
+      expect(result.errors, contains('Unknown configuration keys: {initial}'));
     },
   );
 
-  test('development repository configuration requires a host', () async {
-    workspace.addModule('weather');
-    workspace.editPubspec('modules/weather', (pubspec) {
-      (pubspec['flutter_mini_app'] as Map)['dev_repository'] = {};
-    });
-    final result = await workspace.run(['list']);
-    expect(result.code, 1);
-    expect(result.errors, contains('requires flutter_mini_app.host'));
-  });
+  test(
+    'build rejects the removed development repository configuration',
+    () async {
+      workspace.addModule('weather');
+      workspace.editPubspec('host', (pubspec) {
+        (pubspec['flutter_mini_app'] as Map)['dev_repository'] = {
+          'initial_versions': {'forecast': '1.2.3'},
+        };
+      });
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--dry-run',
+      ]);
+      expect(result.code, 1);
+      expect(
+        result.errors,
+        contains('Unknown configuration keys: {dev_repository}'),
+      );
+    },
+  );
 
   for (final configuration in [
     null,
@@ -678,12 +610,6 @@ class _Workspace {
     );
     members.add(directory);
     _saveMembers();
-  }
-
-  void setDevRepository(Object? configuration) {
-    editPubspec('host', (pubspec) {
-      (pubspec['flutter_mini_app'] as Map)['dev_repository'] = configuration;
-    });
   }
 
   void editPubspec(String directory, void Function(Map<String, dynamic>) edit) {

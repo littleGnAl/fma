@@ -15,14 +15,19 @@ export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
 第二终端：
 
 ```bash
+curl -fsS -X POST 'http://127.0.0.1:8088/_admin/hello/active?version=1.0.0'
+
 MINI_APP_BASE_URL=http://127.0.0.1:8088/ \
+SKIP_DDM_BYTECODE_BUILD=true \
 SIMULATOR_ID=<simulator-udid> \
   ./examples/mini_app_host/tool/build_ios_simulator.sh
 ```
 
-默认示例开发 key 与第一终端相同；如修改，两个终端需设置相同的 `MINI_APP_DEV_SIGNING_KEY`。模拟器 App 生成在 `examples/mini_app_host/build/ios/iphonesimulator/Runner.app`。
+第二终端复用第一终端已构建并发布的包。默认示例开发 key 与第一终端相同；如修改，两个终端需设置相同的 `MINI_APP_DEV_SIGNING_KEY`。模拟器 App 生成在 `examples/mini_app_host/build/ios/iphonesimulator/Runner.app`。
 
-该构建脚本调用通用 CLI，不维护模块列表。hello 的初始版本由 [宿主 pubspec](pubspec.yaml) 的 `flutter_mini_app.dev_repository.initial_versions.hello` 指定为 `1.0.0`，模块 pubspec 只声明产物。脚本从生成的 `repository/releases/hello.versions.json` 读取初始版本和另一个版本；只有示例验收流程知道 hello 具有两个版本，通用编译/打包工具不知道。
+本地服务启动时所有 App 都未发布，查询发布元数据会返回 404；上面的 POST 显式发布 hello `1.0.0`。服务重启后需重新发布，也可通过同一端点切换到 `2.0.0` 或回退到 `1.0.0`。
+
+构建只生成包与版本清单，不选择发布版本。示例脚本从生成的 `build.json` 中读取 `feature_mini_app_hello_v1` 和 `feature_mini_app_hello_v2` 的版本，版本值仍来自各自 pubspec。只有示例流程知道这两个测试包及其发布顺序，通用编译/打包工具遍历全部标记包。
 
 ## 自动验收
 
@@ -34,6 +39,7 @@ SIMULATOR_ID=<simulator-udid> \
 脚本运行静态分析、protocol/SDK/adapter 测试、真实模块编译与验签，检查宿主不内置下载包，然后启动模拟器验收：
 
 - 首次 HTTP 下载并进入 `/home → /detail → back`。
+- 确认服务启动后未发布，再由脚本显式发布 v1。
 - 动态共享组件及带 provider scope 的导航。
 - v1 会话保持版本；发布 v2 后新会话使用 v2；开发回退后新会话恢复 v1。
 - 关闭服务并重启宿主，从磁盘缓存离线打开。

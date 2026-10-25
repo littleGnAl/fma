@@ -32,27 +32,6 @@ final class BuildPlan {
         'Build output must be a subdirectory of workspace/build.',
       );
     }
-    final ordered = [...modules]
-      ..sort((a, b) => a.version.compareTo(b.version));
-    for (final module in ordered) {
-      final app = module.miniApp;
-      if (app != null) {
-        initialVersions.putIfAbsent(app.appId, () => module.version.toString());
-      }
-    }
-    for (final entry in host.devRepositoryInitialVersions.entries) {
-      if (!modules.any(
-        (module) =>
-            module.miniApp?.appId == entry.key &&
-            module.version.toString() == entry.value,
-      )) {
-        throw FormatException(
-          'dev_repository.initial_versions selects ${entry.key}/${entry.value}, '
-          'which is not a packaged App version in this workspace.',
-        );
-      }
-      initialVersions[entry.key] = entry.value;
-    }
   }
 
   final BuildWorkspace workspace;
@@ -61,7 +40,6 @@ final class BuildPlan {
   final String mode;
   final Directory output;
   final DdmToolchain toolchain;
-  final initialVersions = <String, String>{};
 
   List<String> _commonArguments() => [
     '--target',
@@ -111,7 +89,6 @@ final class BuildPlan {
     'mode': mode,
     'output': output.path,
     'modules': modules.map((module) => module.toJson(workspace.root)).toList(),
-    'devRepository': {'initialVersions': initialVersions},
     'commands': commands(output),
   };
 
@@ -309,7 +286,6 @@ final class BuildPlan {
             canonicalJsonEncode({
               'schemaVersion': 1,
               'appId': app.key,
-              'initialActiveVersion': initialVersions[app.key],
               'releases': app.value,
             }),
           );

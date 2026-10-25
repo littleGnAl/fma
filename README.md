@@ -79,12 +79,9 @@ flutter_mini_app:
     entrypoint: lib/main.dart
     interface: dynamic_interface_mini_app.yaml
     host_api_version: 2
-  dev_repository:
-    initial_versions:
-      shop: 1.0.0
 ```
 
-`dev_repository` 与 `host` 同级，属于宿主的开发仓库配置，不属于模块。`initial_versions` 可选；未指定的 App 使用本次构建版本中的最低语义化版本。它只指定本地仓库启动时的发布版本，不进入 `.fmp`，不控制终端会话或版本晋升。当前 hello 示例在 [宿主 pubspec](examples/mini_app_host/pubspec.yaml) 中指定初始版本 `1.0.0`。
+构建只生成代码包和各版本的包清单。发布版本由服务端或示例脚本维护；本地服务启动时所有 App 都未发布，需显式发布后才能查询到下载元数据。
 
 工具不包含任何模块名或 App ID 的编译清单：
 
@@ -96,6 +93,14 @@ export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
 ./tool/mini_app.sh build --host examples/mini_app_host
 ./tool/mini_app.sh serve --repository build/mini_apps/ddm_app/debug/repository
 ```
+
+在另一终端发布示例的 hello `1.0.0`，再运行宿主：
+
+```bash
+curl -fsS -X POST 'http://127.0.0.1:8088/_admin/hello/active?version=1.0.0'
+```
+
+服务重启后需重新发布。完整操作见 [MiniApp 宿主手动运行](examples/mini_app_host/README.md)；自动验收脚本会依次发布 v1、v2 并回退到 v1。
 
 新增带标记的 workspace 包，下次构建会自动包含，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的本地发布目录。
 

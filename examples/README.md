@@ -7,6 +7,6 @@ MiniApp 宿主和 hello 模块属于根 Dart workspace；原始 DDM 实验使用
 - [host_api](host_api/)：通过普通 path dependency 复用的 Flutter API facade 与原始 DDM 注册接口。
 - [ddm_experiments](ddm_experiments/README.md)：独立 workspace，保留原始 DDM 宿主、逻辑/Widget 模块和 Release 体积实验。
 
-MiniApp 宿主通过 pubspec 的 `flutter_mini_app.dev_repository.initial_versions` 指定 hello 初始版本，模块只声明自己的产物。原始实验宿主从 Flutter assets 加载其 workspace 编译的 bytecode。`host_api` 与 `pkgs/dynamic_modules` 作为普通 path dependency 供两边使用。
+模块只声明自己的产物，构建输出代码包和全部版本的包清单；MiniApp 示例通过脚本或本地管理端点显式发布 hello 版本，服务启动时不自动发布。原始实验宿主从 Flutter assets 加载其 workspace 编译的 bytecode。`host_api` 与 `pkgs/dynamic_modules` 作为普通 path dependency 供两边使用。
 
 先按 [根 README](../README.md) 准备固定工具链，再运行示例。模块发现与打包的完整声明见 [mini_app_tool](../pkgs/mini_app_tool/README.md)。

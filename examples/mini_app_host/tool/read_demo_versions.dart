@@ -1,21 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 
-// Only the example's smoke scenario knows that it compares two hello releases.
-// Neither the compiler nor repository builder contains this fixture selection.
+// Only the example knows which packages are its baseline and updated fixtures.
+// The compiler builds every marked package without selecting a release.
 void main(List<String> arguments) {
-  final catalog = jsonDecode(
+  final inventory = jsonDecode(
     File(arguments.single).readAsStringSync(),
   ) as Map<String, Object?>;
-  final initial = catalog['initialActiveVersion']! as String;
-  final releases = catalog['releases']! as Map<String, Object?>;
-  if (catalog['appId'] != 'hello' ||
-      releases.length != 2 ||
-      !releases.containsKey(initial)) {
-    throw const FormatException(
-      'Expected two hello releases and a valid initial version.',
-    );
-  }
-  final updated = releases.keys.singleWhere((version) => version != initial);
-  stdout.writeln('$initial $updated');
+  final modules = (inventory['modules']! as List).cast<Map<String, Object?>>();
+  final versions = [
+    for (final package in const [
+      'feature_mini_app_hello_v1',
+      'feature_mini_app_hello_v2',
+    ])
+      modules.singleWhere((module) => module['package'] == package)['version']!
+          as String,
+  ];
+  stdout.writeln(versions.join(' '));
 }

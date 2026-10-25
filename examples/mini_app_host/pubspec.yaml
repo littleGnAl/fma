@@ -14,9 +14,6 @@ flutter_mini_app:
     entrypoint: lib/main.dart
     interface: dynamic_interface_mini_app.yaml
     host_api_version: 2
-  dev_repository:
-    initial_versions:
-      hello: 1.0.0
 
 dependencies:
   dynamic_modules:

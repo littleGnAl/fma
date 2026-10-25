@@ -100,13 +100,7 @@ final class WorkspacePackage {
         );
       }
     }
-    checkKeys(configuration, {'module', 'host', 'dev_repository'});
-    if (configuration.containsKey('dev_repository') &&
-        !configuration.containsKey('host')) {
-      throw FormatException(
-        '$name: dev_repository requires flutter_mini_app.host in the same pubspec.',
-      );
-    }
+    checkKeys(configuration, {'module', 'host'});
   }
 
   final Directory directory;
@@ -134,27 +128,12 @@ final class HostConfiguration {
     if (api != 2)
       throw const FormatException('This SDK requires host_api_version: 2.');
     hostApiVersion = api as int;
-    final repository = package.configuration.containsKey('dev_repository')
-        ? stringMap(
-            package.configuration['dev_repository'],
-            'flutter_mini_app.dev_repository',
-          )
-        : <String, Object?>{};
-    checkKeys(repository, {'initial_versions'});
-    final versions = repository.containsKey('initial_versions')
-        ? stringMap(repository['initial_versions'], 'initial_versions')
-        : <String, Object?>{};
-    devRepositoryInitialVersions = {
-      for (final appId in versions.keys)
-        appId: Version.parse(requiredString(versions, appId)).toString(),
-    };
   }
 
   final WorkspacePackage package;
   late final File entrypoint;
   late final File interface;
   late final int hostApiVersion;
-  late final Map<String, String> devRepositoryInitialVersions;
 }
 
 final class DynamicModuleConfiguration {
@@ -207,12 +186,6 @@ final class MiniAppPackageConfiguration {
   MiniAppPackageConfiguration(Directory directory, Map<String, Object?> config)
     : appId = requiredString(config, 'app_id'),
       buildId = requiredString(config, 'build_id') {
-    if (config.containsKey('initial')) {
-      throw const FormatException(
-        'Move initial to flutter_mini_app.dev_repository.initial_versions '
-        'in the host pubspec, using app_id: version.',
-      );
-    }
     checkKeys(config, {'app_id', 'build_id', 'assets'});
     final token = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
     if (!token.hasMatch(appId) || !token.hasMatch(buildId)) {

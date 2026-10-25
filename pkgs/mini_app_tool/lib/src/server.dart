@@ -38,7 +38,7 @@ Future<void> serveRepository(
           segments.last.endsWith('.json')) {
         final appId = segments.last.substring(0, segments.last.length - 5);
         final catalog = catalogs[appId];
-        if (catalog == null) {
+        if (catalog == null || catalog.activeVersion == null) {
           request.response.statusCode = HttpStatus.notFound;
         } else {
           _json(request, {
@@ -107,12 +107,10 @@ final class _Catalog {
     if (value is! Map<String, Object?> ||
         value['schemaVersion'] != 1 ||
         value['appId'] is! String ||
-        value['initialActiveVersion'] is! String ||
         value['releases'] is! Map<String, Object?>) {
       throw const FormatException('Invalid release catalog.');
     }
     appId = value['appId']! as String;
-    activeVersion = value['initialActiveVersion']! as String;
     releases = (value['releases']! as Map<String, Object?>).map((
       version,
       item,
@@ -132,11 +130,9 @@ final class _Catalog {
       packageNames.add(name);
       return MapEntry(version, item);
     });
-    if (!releases.containsKey(activeVersion))
-      throw const FormatException('Initial release is missing.');
   }
   late final String appId;
-  late String activeVersion;
+  String? activeVersion;
   late final Map<String, Map<String, Object?>> releases;
   final packageNames = <String>{};
 }

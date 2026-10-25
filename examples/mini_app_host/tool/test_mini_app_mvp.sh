@@ -88,6 +88,15 @@ release_metadata() {
   curl -fsS "http://127.0.0.1:$SERVER_PORT/releases/hello.json"
 }
 
+UNPUBLISHED_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' \
+  "http://127.0.0.1:$SERVER_PORT/releases/hello.json")"
+[[ "$UNPUBLISHED_STATUS" == 404 ]] || {
+  echo "error: the repository published a version before an explicit request" >&2
+  exit 1
+}
+curl -fsS -X POST \
+  "http://127.0.0.1:$SERVER_PORT/_admin/hello/active?version=$MINI_APP_HELLO_V1_VERSION" \
+  >/dev/null
 RELEASE_METADATA="$(release_metadata)"
 grep -Fq "\"version\":\"$MINI_APP_HELLO_V1_VERSION\"" \
   <<<"$RELEASE_METADATA"
