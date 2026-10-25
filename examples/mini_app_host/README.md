@@ -22,7 +22,7 @@ SIMULATOR_ID=<simulator-udid> \
 
 默认示例开发 key 与第一终端相同；如修改，两个终端需设置相同的 `MINI_APP_DEV_SIGNING_KEY`。模拟器 App 生成在 `examples/mini_app_host/build/ios/iphonesimulator/Runner.app`。
 
-该构建脚本调用通用 CLI，不维护模块列表。hello 的版本从生成的 `build.json` 读取；只有示例验收流程知道 hello 具有两个版本，通用编译/打包工具不知道。
+该构建脚本调用通用 CLI，不维护模块列表。hello 的初始版本由 [宿主 pubspec](pubspec.yaml) 的 `flutter_mini_app.dev_repository.initial_versions.hello` 指定为 `1.0.0`，模块 pubspec 只声明产物。脚本从生成的 `repository/releases/hello.versions.json` 读取初始版本和另一个版本；只有示例验收流程知道 hello 具有两个版本，通用编译/打包工具不知道。
 
 ## 自动验收
 

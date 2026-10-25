@@ -58,7 +58,7 @@ final class BuildWorkspace {
     final modules = <DynamicModuleConfiguration>[];
     final availableGroups = <String>{};
     for (final package in packages) {
-      if (!package.manifest.containsKey('dynamic_module')) continue;
+      if (!package.configuration.containsKey('module')) continue;
       final module = DynamicModuleConfiguration(package);
       availableGroups.add(module.group);
       if (groups.isEmpty || groups.contains(module.group)) modules.add(module);
@@ -70,7 +70,6 @@ final class BuildWorkspace {
     modules.sort((a, b) => a.package.name.compareTo(b.package.name));
     final prefixes = <String>{};
     final versions = <String>{};
-    final initialApps = <String>{};
     for (final module in modules) {
       if (!prefixes.add(module.libraryPrefix)) {
         throw FormatException(
@@ -84,9 +83,6 @@ final class BuildWorkspace {
           'Duplicate mini-app version: ${app.appId}/${module.version}',
         );
       }
-      if (app.initial && !initialApps.add(app.appId)) {
-        throw FormatException('Multiple initial releases for ${app.appId}.');
-      }
     }
     return modules;
   }
@@ -94,22 +90,43 @@ final class BuildWorkspace {
 
 final class WorkspacePackage {
   WorkspacePackage(this.directory, this.manifest)
-    : name = requiredString(manifest, 'name') {
+    : name = requiredString(manifest, 'name'),
+      configuration = manifest.containsKey('flutter_mini_app')
+          ? stringMap(manifest['flutter_mini_app'], 'flutter_mini_app')
+          : {} {
     if (!RegExp(r'^[a-z_][a-z0-9_]*$').hasMatch(name)) {
       throw FormatException('Invalid package name: $name');
+    }
+    for (final entry in const {
+      'dynamic_module': 'module',
+      'dynamic_module_host': 'host',
+    }.entries) {
+      if (manifest.containsKey(entry.key)) {
+        throw FormatException(
+          '$name: move ${entry.key} to flutter_mini_app.${entry.value}.',
+        );
+      }
+    }
+    checkKeys(configuration, {'module', 'host', 'dev_repository'});
+    if (configuration.containsKey('dev_repository') &&
+        !configuration.containsKey('host')) {
+      throw FormatException(
+        '$name: dev_repository requires flutter_mini_app.host in the same pubspec.',
+      );
     }
   }
 
   final Directory directory;
   final Map<String, Object?> manifest;
+  final Map<String, Object?> configuration;
   final String name;
 }
 
 final class HostConfiguration {
   HostConfiguration(this.package, {String? entrypoint, String? interface}) {
     final config = stringMap(
-      package.manifest['dynamic_module_host'],
-      'dynamic_module_host',
+      package.configuration['host'],
+      'flutter_mini_app.host',
     );
     checkKeys(config, {
       'entrypoint',
@@ -137,6 +154,20 @@ final class HostConfiguration {
     if (api != 2)
       throw const FormatException('This SDK requires host_api_version: 2.');
     hostApiVersion = api as int;
+    final repository = package.configuration.containsKey('dev_repository')
+        ? stringMap(
+            package.configuration['dev_repository'],
+            'flutter_mini_app.dev_repository',
+          )
+        : <String, Object?>{};
+    checkKeys(repository, {'initial_versions'});
+    final versions = repository.containsKey('initial_versions')
+        ? stringMap(repository['initial_versions'], 'initial_versions')
+        : <String, Object?>{};
+    devRepositoryInitialVersions = {
+      for (final appId in versions.keys)
+        appId: Version.parse(requiredString(versions, appId)).toString(),
+    };
   }
 
   final WorkspacePackage package;
@@ -144,13 +175,14 @@ final class HostConfiguration {
   late final File interface;
   late final Set<String> groups;
   late final int hostApiVersion;
+  late final Map<String, String> devRepositoryInitialVersions;
 }
 
 final class DynamicModuleConfiguration {
   DynamicModuleConfiguration(this.package) {
     final config = stringMap(
-      package.manifest['dynamic_module'],
-      'dynamic_module',
+      package.configuration['module'],
+      'flutter_mini_app.module',
     );
     checkKeys(config, {'entrypoint', 'group', 'mini_app'});
     entrypoint = existingFile(
@@ -163,7 +195,7 @@ final class DynamicModuleConfiguration {
         ? null
         : MiniAppPackageConfiguration(
             package.directory,
-            stringMap(config['mini_app'], 'dynamic_module.mini_app'),
+            stringMap(config['mini_app'], 'flutter_mini_app.module.mini_app'),
           );
   }
 
@@ -190,7 +222,6 @@ final class DynamicModuleConfiguration {
       'miniApp': {
         'appId': app.appId,
         'buildId': app.buildId,
-        'initial': app.initial,
         'assets': app.assets.keys.toList(),
       },
   };
@@ -200,17 +231,19 @@ final class MiniAppPackageConfiguration {
   MiniAppPackageConfiguration(Directory directory, Map<String, Object?> config)
     : appId = requiredString(config, 'app_id'),
       buildId = requiredString(config, 'build_id') {
-    checkKeys(config, {'app_id', 'build_id', 'initial', 'assets'});
+    if (config.containsKey('initial')) {
+      throw const FormatException(
+        'Move initial to flutter_mini_app.dev_repository.initial_versions '
+        'in the host pubspec, using app_id: version.',
+      );
+    }
+    checkKeys(config, {'app_id', 'build_id', 'assets'});
     final token = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
     if (!token.hasMatch(appId) || !token.hasMatch(buildId)) {
       throw const FormatException(
         'app_id/build_id must be safe identity tokens.',
       );
     }
-    if (config['initial'] != null && config['initial'] is! bool) {
-      throw const FormatException('initial must be a boolean.');
-    }
-    initial = config['initial'] == true;
     final declared = stringMap(
       config['assets'] ?? <String, Object?>{},
       'assets',
@@ -226,7 +259,6 @@ final class MiniAppPackageConfiguration {
 
   final String appId;
   final String buildId;
-  late final bool initial;
   late final Map<String, File> assets;
 }
 

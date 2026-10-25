@@ -5,12 +5,12 @@
 ## 发现与构建契约
 
 1. 读取 `--workspace` 根目录的 `pubspec.yaml.workspace`，按显式成员路径加载 pubspec。
-2. 仅有 `dynamic_module` mapping 的 package 是独立动态模块；未标记的普通依赖不独立编译。
-3. 根据宿主 `dynamic_module_host.groups` 筛选；`--group` 可覆盖。组为空时选择所有标记模块。
+2. 仅有 `flutter_mini_app.module` mapping 的 package 是独立动态模块；未标记的普通依赖不独立编译。
+3. 根据宿主 `flutter_mini_app.host.groups` 筛选；`--group` 可覆盖。组为空时选择所有标记模块。
 4. 编译一次宿主 kernel，再按 package 名排序遍历所有选中模块，逐一调用固定 `dart2bytecode`。
 5. 原始模块输出 bytecode；带 `mini_app` 的模块再生成签名 `.fmp`、资源和 App 发布目录。
 
-增加模块只需注册 workspace 成员并声明标记。加入不兼容的宿主 API 时，仍需主动修改宿主的 dynamic interface；发现机制不会自动扩大宿主权限/API。
+所有自定义构建配置统一使用 pubspec 的 `flutter_mini_app` 命名空间，不读取单独的 `mini_app.yaml`。增加模块只需注册 workspace 成员并声明标记。加入不兼容的宿主 API 时，仍需主动修改宿主的 dynamic interface；发现机制不会自动扩大宿主权限/API。
 
 ### 模块声明
 
@@ -19,15 +19,15 @@ name: shop_app_v1
 version: 1.0.0
 resolution: workspace
 
-dynamic_module:
-  entrypoint: lib/module.dart
-  group: mini_apps
-  mini_app:
-    app_id: shop
-    build_id: release.1
-    initial: true
-    assets:
-      message.txt: assets/message.txt
+flutter_mini_app:
+  module:
+    entrypoint: lib/module.dart
+    group: mini_apps
+    mini_app:
+      app_id: shop
+      build_id: release.1
+      assets:
+        message.txt: assets/message.txt
 ```
 
 - `entrypoint`：必填，package 内已有的 Dart 入口文件；仍需 DDM entry-point pragma。
@@ -36,30 +36,51 @@ dynamic_module:
 - `mini_app`：可选；不填时只产出原始 DDM bytecode。
 - `mini_app.app_id`、`build_id`：打包时必填，允许字母、数字、点、下划线和连字符，首字符须为字母或数字。
 - `mini_app.assets`：可选，资源逻辑路径到 package 内文件路径的映射。无目录通配符；资源路径仍由 App scope 访问。
-- `mini_app.initial`：可选 bool，仅指定开发仓库启动时的版本；同一 App 最多一个。未指定时使用已选择版本中最低的语义化版本，不控制终端会话、健康晋升或生命周期。
 
-普通共享包不添加 `dynamic_module`。构建原始实验模块时，例如只配置 `entrypoint` 与 `group: experiments`。
+除标准 `version` 外，上述字段均位于 `flutter_mini_app.module` 下。普通共享包不添加该标记。构建原始实验模块时，例如只配置 `entrypoint` 与 `group: experiments`。
 
 工具生成 library prefix，不再由脚本重复维护：
 
 - MiniApp：`miniapp/<appId>/<version>/<buildId>`
 - 原始 DDM：`ddm/<packageName>/<version>`
 
-同一构建中重复 App/版本、重复 prefix 或多个 initial 会报错。不同版本可以对应同一 App，但同一版本不能在本次构建中提供两个 build。
+同一构建中重复 App/版本或重复 prefix 会报错。不同版本可以对应同一 App，但同一版本不能在本次构建中提供两个 build。
 
 ### 宿主声明
 
 ```yaml
-dynamic_module_host:
-  entrypoint: lib/main.dart
-  interface: dynamic_interface_mini_app.yaml
-  groups: [mini_apps]
-  host_api_version: 2
+flutter_mini_app:
+  host:
+    entrypoint: lib/main.dart
+    interface: dynamic_interface_mini_app.yaml
+    groups: [mini_apps]
+    host_api_version: 2
+  dev_repository:
+    initial_versions:
+      shop: 1.0.0
 ```
 
 入口和 interface 均相对宿主 package；当前 SDK 只支持 host API 2。interface 是既有 DDM API 白名单，不是动态模块注册表。
 
+### 开发仓库配置
+
+`flutter_mini_app.dev_repository` 与 `host` 同级，只能出现在具有 `host` 声明的 package 中；每个宿主构建自己的仓库，不放到模块包或根 workspace 成员清单中。
+
+- `initial_versions`：可选的 `app_id: version` mapping，版本必须是精确的语义化版本字符串，不接受范围或 `latest`。
+- 未指定的 App 默认选择本次构建选中版本中的最低语义化版本。
+- 显式配置必须指向本次构建选中的可打包 App 版本。未知 App、未知版本及被 `groups` / `--group` 排除的版本都在编译前报错，`--dry-run` 同样校验。
+- 此配置只影响生成的开发仓库 catalog 的 `initialActiveVersion`；不进入模块声明、bytecode 或 `.fmp` manifest，不控制终端会话、健康晋升或生命周期。
+- 修改后需重新 `build`，再启动 `serve`。运行中的服务不会自动读取 pubspec；本地管理端点临时切换版本，服务重启后恢复 catalog 的初始版本。
+
 为避免静默忽略拼写错误，工具对上述自定义配置的未知字段和未定义的 group 报错。workspace 使用显式成员路径，不支持 glob；入口、interface 和资源禁止绝对路径、`..`、空路径段或指向 package 外的符号链接。配置错误、空构建组与编译失败均返回非零退出码。
+
+### 旧配置迁移
+
+- 顶层 `dynamic_module` 移到 `flutter_mini_app.module`。
+- 顶层 `dynamic_module_host` 移到 `flutter_mini_app.host`。
+- 删除模块的 `mini_app.initial`；在宿主的 `flutter_mini_app.dev_repository.initial_versions` 中写入对应 `app_id: version`。
+
+旧字段会明确报迁移错误，即使同时存在新字段也不会合并或回退。标准 pubspec 的 `name`、`version`、依赖和 `workspace` 位置不变；无需修改 MiniApp SDK 或运行时协议。
 
 ## 命令
 
@@ -101,7 +122,7 @@ MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key \
 
 ```text
 build/mini_apps/<host>/<mode>/
-  build.json                 已选择模块及其产物、runtimeId
+  build.json                 已选择模块及产物、runtimeId、开发仓库初始版本
   host.dill
   modules/<package>.bytecode
   runtime_compatibility.txt   兼容性指纹输入
@@ -112,6 +133,8 @@ build/mini_apps/<host>/<mode>/
 ```
 
 每个 `.fmp` 包含 manifest schema 2、单个 main bytecode 和声明的 assets，并在写入仓库前重新验签。文件名包含内容哈希，避免不同 App 名/版本组合碰撞或可变 URL 被 immutable 缓存。
+
+构建清单 `build.json` / `--dry-run` 使用 schema 2：`modules[].miniApp` 不再有 `initial`；`devRepository.initialVersions` 记录包含默认值在内的最终选择。`list` 只输出模块清单，不携带仓库策略。旧 schema 1 的本工具输出目录仍可安全重建；`.fmp` schema 2 和仓库 catalog schema 1 均不变。
 
 runtimeId 绑定固定 Flutter/Dart revision、实际 Engine、平台 dill、host dill、dynamic interface、编译快照、package configuration、模式和 host API 版本。移动目录或更改 workspace 后应同时重建宿主和所有对应包，不复用旧 runtimeId。
 
@@ -130,6 +153,6 @@ runtimeId 绑定固定 Flutter/Dart revision、实际 Engine、平台 dill、hos
 
 ## 测试
 
-根目录 `./tool/test.sh` 包含本包的公开 `list/build` 命令测试，纯 Dart 包使用 `dart test`，依赖 Flutter 的包使用 `flutter test`。CLI 测试验证标记发现、配置校验、真实编译新增模块、签名资源打包和失败时保留旧产物；通过临时 workspace 链接已安装的固定工具链，不修改 Flutter 源码或缓存。测试前仍需按根 README 安装 DDM Engine。
+根目录 `./tool/test.sh` 包含本包的公开 `list/build` 命令测试，纯 Dart 包使用 `dart test`，依赖 Flutter 的包使用 `flutter test`。CLI 测试验证命名空间发现、配置迁移与校验、开发仓库初始版本、真实编译新增模块、签名资源打包、旧清单重建和失败时保留旧产物；通过临时 workspace 链接已安装的固定工具链，不修改 Flutter 源码或缓存。测试前仍需按根 README 安装 DDM Engine。
 
 完整真实 MiniApp 页面与在线/离线验收在 `examples/mini_app_host/tool/test_mini_app_mvp.sh`，不以 CLI 测试替代。

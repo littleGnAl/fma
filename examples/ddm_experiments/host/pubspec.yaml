@@ -8,11 +8,12 @@ environment:
 
 resolution: workspace
 
-dynamic_module_host:
-  entrypoint: lib/main.dart
-  interface: dynamic_interface_material_no_icons.yaml
-  groups: [experiments]
-  host_api_version: 2
+flutter_mini_app:
+  host:
+    entrypoint: lib/main.dart
+    interface: dynamic_interface_material_no_icons.yaml
+    groups: [experiments]
+    host_api_version: 2
 
 dependencies:
   dynamic_modules: any

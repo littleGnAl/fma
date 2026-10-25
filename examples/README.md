@@ -7,6 +7,6 @@
 - [host_api](host_api/)：仅供这些示例的 Flutter API facade 与原始 DDM 注册接口。
 - [ddm_experiments](ddm_experiments/README.md)：独立原始 DDM 宿主，保留逻辑/Widget 模块和 Release 体积实验。
 
-两类宿主使用各自的 `dynamic_module_host`，选择 `mini_apps` 或 `experiments` 组。MiniApp 宿主不会打包实验 bytecode；原始实验宿主则从 Flutter assets 加载编译后的 bytecode。
+两类宿主使用各自 pubspec 的 `flutter_mini_app.host`，选择 `mini_apps` 或 `experiments` 组。MiniApp 宿主通过同级的 `dev_repository.initial_versions` 指定 hello 初始版本，不在模块中标记 `initial`。MiniApp 宿主不会打包实验 bytecode；原始实验宿主则从 Flutter assets 加载编译后的 bytecode。
 
 先按 [根 README](../README.md) 准备固定工具链，再运行示例。模块发现与打包的完整声明见 [mini_app_tool](../pkgs/mini_app_tool/README.md)。

@@ -50,21 +50,22 @@ Flutter 命令使用 `./tool/use_ios_ddm.sh flutter ...`，避免普通 Flutter 
 
 ## 声明动态模块
 
-在需要独立编译的 package 的 `pubspec.yaml` 中添加标记，版本直接复用 package 的 `version`：
+配置统一放在 package 的 `pubspec.yaml` 中，使用 `flutter_mini_app` 命名空间，不另设 `mini_app.yaml`。需要独立编译的 package 声明 `module`，版本直接复用 package 的 `version`：
 
 ```yaml
 name: shop_app
 version: 1.0.0
 resolution: workspace
 
-dynamic_module:
-  entrypoint: lib/module.dart
-  group: mini_apps
-  mini_app:
-    app_id: shop
-    build_id: release.1
-    assets:
-      logo.png: assets/logo.png
+flutter_mini_app:
+  module:
+    entrypoint: lib/module.dart
+    group: mini_apps
+    mini_app:
+      app_id: shop
+      build_id: release.1
+      assets:
+        logo.png: assets/logo.png
 ```
 
 同时把 package 路径加入根 `pubspec.yaml` 的 `workspace`。普通依赖包不加标记，不会被单独编译；它们按 Dart 的依赖规则进入宿主或模块。模块入口仍需要 `@pragma('dyn-module:entry-point')`。
@@ -72,12 +73,18 @@ dynamic_module:
 宿主通过自己的声明选择编译组：
 
 ```yaml
-dynamic_module_host:
-  entrypoint: lib/main.dart
-  interface: dynamic_interface_mini_app.yaml
-  groups: [mini_apps]
-  host_api_version: 2
+flutter_mini_app:
+  host:
+    entrypoint: lib/main.dart
+    interface: dynamic_interface_mini_app.yaml
+    groups: [mini_apps]
+    host_api_version: 2
+  dev_repository:
+    initial_versions:
+      shop: 1.0.0
 ```
+
+`dev_repository` 与 `host` 同级，属于宿主的开发仓库配置，不属于模块。`initial_versions` 可选；未指定的 App 使用本次构建选中版本中的最低语义化版本。它只指定本地仓库启动时的发布版本，不进入 `.fmp`，不控制终端会话或版本晋升。当前 hello 示例在 [宿主 pubspec](examples/mini_app_host/pubspec.yaml) 中指定初始版本 `1.0.0`。
 
 工具不包含任何模块名或 App ID 的编译清单：
 

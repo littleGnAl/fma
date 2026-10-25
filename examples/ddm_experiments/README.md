@@ -2,7 +2,7 @@
 
 保留最初的两个逻辑模块、动态 StatelessWidget / StatefulWidget，以及静态链接与 DDM 的 Release 体积对比。实验使用独立的 `host/`，不会改变 MiniApp SDK 宿主的依赖或 assets。
 
-`feature_hello`、`feature_math` 和 `feature_widget` 通过各自 pubspec 中的 `dynamic_module.group: experiments` 参与构建。新动态实验模块只需注册为 workspace 成员并添加同组标记，工具和动态加载入口都不枚举模块名。静态基线 `host/lib/main_static.dart` 刻意显式导入对应业务，调整被对比的业务时需同步静态基线。
+`feature_hello`、`feature_math` 和 `feature_widget` 通过各自 pubspec 中的 `flutter_mini_app.module.group: experiments` 参与构建。新动态实验模块只需注册为 workspace 成员并添加同组标记，工具和动态加载入口都不枚举模块名。静态基线 `host/lib/main_static.dart` 刻意显式导入对应业务，调整被对比的业务时需同步静态基线。
 
 ## 构建与运行
 

@@ -9,11 +9,15 @@ environment:
 
 resolution: workspace
 
-dynamic_module_host:
-  entrypoint: lib/main.dart
-  interface: dynamic_interface_mini_app.yaml
-  groups: [mini_apps]
-  host_api_version: 2
+flutter_mini_app:
+  host:
+    entrypoint: lib/main.dart
+    interface: dynamic_interface_mini_app.yaml
+    groups: [mini_apps]
+    host_api_version: 2
+  dev_repository:
+    initial_versions:
+      hello: 1.0.0
 
 dependencies:
   dynamic_modules: any

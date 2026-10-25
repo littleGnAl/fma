@@ -3,15 +3,15 @@ description: Hello mini-app v1 compiled as Flutter DDM bytecode.
 publish_to: none
 version: 1.0.0
 
-dynamic_module:
-  entrypoint: lib/module.dart
-  group: mini_apps
-  mini_app:
-    app_id: hello
-    build_id: mvp.1
-    initial: true
-    assets:
-      message.txt: assets/message.txt
+flutter_mini_app:
+  module:
+    entrypoint: lib/module.dart
+    group: mini_apps
+    mini_app:
+      app_id: hello
+      build_id: mvp.1
+      assets:
+        message.txt: assets/message.txt
 
 environment:
   sdk: '>=3.14.0-143.0.dev <4.0.0'

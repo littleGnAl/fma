@@ -49,7 +49,9 @@ void main() {
         jsonEncode({
           'name': 'ignored',
           'version': '1.0.0',
-          'dynamic_module': {'entrypoint': 'lib/module.dart', 'group': 'apps'},
+          'flutter_mini_app': {
+            'module': {'entrypoint': 'lib/module.dart', 'group': 'apps'},
+          },
         }),
       );
 
@@ -64,7 +66,7 @@ void main() {
   );
 
   test(
-    'a newly marked package is compiled without changing build code',
+    'a newly marked package is compiled when rebuilding a schema-1 output',
     () async {
       workspace.addModule('weather');
       await workspace.usePinnedToolchain();
@@ -76,6 +78,12 @@ void main() {
             .lengthSync(),
         greaterThan(0),
       );
+      final inventory = workspace.file(
+        'build/mini_apps/test_host/debug/build.json',
+      );
+      final previous = jsonDecode(inventory.readAsStringSync()) as Map;
+      previous['schemaVersion'] = 1;
+      inventory.writeAsStringSync(jsonEncode(previous));
 
       workspace.addModule('calendar');
       workspace.writePackageConfig();
@@ -88,6 +96,10 @@ void main() {
               .readAsStringSync(),
         ),
         ['calendar', 'weather'],
+      );
+      expect(
+        (jsonDecode(inventory.readAsStringSync()) as Map)['schemaVersion'],
+        2,
       );
       expect(
         workspace
@@ -127,6 +139,217 @@ void main() {
       isFalse,
     );
   });
+
+  test('development repository selects an initial version independently of modules', () async {
+    final app = {'app_id': 'forecast', 'build_id': 'release.7'};
+    workspace.addModule('weather_old', version: '1.2.0', miniApp: app);
+    workspace.addModule('weather_new', version: '1.10.0', miniApp: app);
+    workspace.setDevRepository({
+      'initial_versions': {'forecast': '1.10.0'},
+    });
+
+    final plan = await workspace.run(['build', '--host', 'host', '--dry-run']);
+    expect(plan.code, 0, reason: plan.errors);
+    final inventory = jsonDecode(plan.output) as Map;
+    expect(inventory['devRepository'], {
+      'initialVersions': {'forecast': '1.10.0'},
+    });
+    for (final module in inventory['modules'] as List) {
+      expect((module['miniApp'] as Map).containsKey('initial'), isFalse);
+    }
+
+    await workspace.usePinnedToolchain();
+    final result = await workspace.run(
+      ['build', '--host', 'host'],
+      environment: {'MINI_APP_DEV_SIGNING_KEY': 'test-only-signing-key'},
+    );
+    expect(result.code, 0, reason: result.errors);
+    final catalog = jsonDecode(
+      workspace
+          .file(
+            'build/mini_apps/test_host/debug/repository/releases/forecast.versions.json',
+          )
+          .readAsStringSync(),
+    ) as Map;
+    expect(catalog['initialActiveVersion'], '1.10.0');
+    expect((catalog['releases'] as Map).keys, containsAll(['1.2.0', '1.10.0']));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test(
+    'unspecified Apps start at their lowest selected semantic version',
+    () async {
+      final app = {'app_id': 'forecast', 'build_id': 'release.7'};
+      workspace.addModule('weather_new', version: '1.10.0', miniApp: app);
+      workspace.addModule('weather_old', version: '1.2.0', miniApp: app);
+      workspace.addModule(
+        'calendar',
+        miniApp: {'app_id': 'calendar', 'build_id': 'release.1'},
+      );
+
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--dry-run',
+      ]);
+
+      expect(result.code, 0, reason: result.errors);
+      expect((jsonDecode(result.output) as Map)['devRepository'], {
+        'initialVersions': {'forecast': '1.2.0', 'calendar': '1.2.3'},
+      });
+    },
+  );
+
+  for (final initial in [
+    {'missing_app': '1.2.3'},
+    {'forecast': '9.9.9'},
+    {'forecast': '2.0.0'},
+  ]) {
+    test('build rejects unavailable initial versions: $initial', () async {
+      final app = {'app_id': 'forecast', 'build_id': 'release.1'};
+      workspace.addModule('weather', miniApp: app);
+      workspace.addModule(
+        'weather_experimental',
+        version: '2.0.0',
+        group: 'experiments',
+        miniApp: app,
+      );
+      workspace.setDevRepository({'initial_versions': initial});
+
+      for (final suffix in [
+        <String>['--dry-run'],
+        <String>[],
+      ]) {
+        final result = await workspace.run([
+          'build',
+          '--host',
+          'host',
+          ...suffix,
+        ]);
+        expect(result.code, 1);
+        expect(
+          result.errors,
+          contains('not a packaged App version in the selected groups'),
+        );
+      }
+      expect(
+        Directory(p.join(workspace.root.path, 'build')).existsSync(),
+        isFalse,
+      );
+    });
+  }
+
+  for (final configuration in [
+    null,
+    {'initial_version': '1.2.3'},
+    {'initial_versions': null},
+    {
+      'initial_versions': ['forecast'],
+    },
+    {
+      'initial_versions': {'forecast': true},
+    },
+    {
+      'initial_versions': {'forecast': 'latest'},
+    },
+  ]) {
+    test(
+      'build rejects malformed development repository: $configuration',
+      () async {
+        workspace.addModule('weather');
+        workspace.setDevRepository(configuration);
+        final result = await workspace.run([
+          'build',
+          '--host',
+          'host',
+          '--dry-run',
+        ]);
+        expect(result.code, 1);
+        expect(
+          Directory(p.join(workspace.root.path, 'build')).existsSync(),
+          isFalse,
+        );
+      },
+    );
+  }
+
+  for (final migration in [
+    (
+      directory: 'modules/weather',
+      legacy: 'dynamic_module',
+      replacement: 'module',
+    ),
+    (directory: 'host', legacy: 'dynamic_module_host', replacement: 'host'),
+  ]) {
+    for (final keepNew in [false, true]) {
+      test(
+        'legacy ${migration.legacy} is rejected, mixed with new config: $keepNew',
+        () async {
+          workspace.addModule('weather');
+          workspace.editPubspec(migration.directory, (pubspec) {
+            final namespace = pubspec['flutter_mini_app'] as Map;
+            pubspec[migration.legacy] = namespace[migration.replacement];
+            if (!keepNew) pubspec.remove('flutter_mini_app');
+          });
+
+          final result = await workspace.run(['list']);
+          expect(result.code, 1);
+          expect(
+            result.errors,
+            contains('flutter_mini_app.${migration.replacement}'),
+          );
+        },
+      );
+    }
+  }
+
+  test(
+    'module initial flag directs migration to the host development repository',
+    () async {
+      workspace.addModule(
+        'weather',
+        miniApp: {
+          'app_id': 'forecast',
+          'build_id': 'release.1',
+          'initial': true,
+        },
+      );
+      final result = await workspace.run(['list']);
+      expect(result.code, 1);
+      expect(
+        result.errors,
+        contains('flutter_mini_app.dev_repository.initial_versions'),
+      );
+    },
+  );
+
+  test('development repository configuration requires a host', () async {
+    workspace.addModule('weather');
+    workspace.editPubspec('modules/weather', (pubspec) {
+      (pubspec['flutter_mini_app'] as Map)['dev_repository'] = {};
+    });
+    final result = await workspace.run(['list']);
+    expect(result.code, 1);
+    expect(result.errors, contains('requires flutter_mini_app.host'));
+  });
+
+  for (final configuration in [
+    null,
+    'enabled',
+    {'modul': {}},
+  ]) {
+    test(
+      'list rejects malformed flutter_mini_app namespace: $configuration',
+      () async {
+        workspace.addModule('weather');
+        workspace.editPubspec('modules/weather', (pubspec) {
+          pubspec['flutter_mini_app'] = configuration;
+        });
+        final result = await workspace.run(['list']);
+        expect(result.code, 1);
+      },
+    );
+  }
 
   test(
     'build packages another App identity and its declared resource',
@@ -307,7 +530,9 @@ void main() {
       final pubspec = jsonDecode(
         workspace.file('modules/weather/pubspec.yaml').readAsStringSync(),
       ) as Map<String, Object?>;
-      (pubspec['dynamic_module'] as Map).addAll(invalid.change);
+      ((pubspec['flutter_mini_app'] as Map)['module'] as Map).addAll(
+        invalid.change,
+      );
       workspace.write('modules/weather/pubspec.yaml', jsonEncode(pubspec));
 
       final result = await workspace.run([
@@ -349,11 +574,13 @@ class _Workspace {
       'host/pubspec.yaml',
       jsonEncode({
         'name': 'test_host',
-        'dynamic_module_host': {
-          'entrypoint': 'lib/main.dart',
-          'interface': 'interface.yaml',
-          'groups': ['apps'],
-          'host_api_version': 2,
+        'flutter_mini_app': {
+          'host': {
+            'entrypoint': 'lib/main.dart',
+            'interface': 'interface.yaml',
+            'groups': ['apps'],
+            'host_api_version': 2,
+          },
         },
       }),
     );
@@ -376,6 +603,7 @@ class _Workspace {
   void addModule(
     String name, {
     String group = 'apps',
+    String version = '1.2.3',
     bool marked = true,
     Map<String, Object?>? miniApp,
   }) {
@@ -384,12 +612,14 @@ class _Workspace {
       '$directory/pubspec.yaml',
       jsonEncode({
         'name': name,
-        'version': '1.2.3',
+        'version': version,
         if (marked)
-          'dynamic_module': {
-            'entrypoint': 'lib/module.dart',
-            'group': group,
-            if (miniApp != null) 'mini_app': miniApp,
+          'flutter_mini_app': {
+            'module': {
+              'entrypoint': 'lib/module.dart',
+              'group': group,
+              if (miniApp != null) 'mini_app': miniApp,
+            },
           },
       }),
     );
@@ -399,6 +629,20 @@ class _Workspace {
     );
     members.add(directory);
     _saveMembers();
+  }
+
+  void setDevRepository(Object? configuration) {
+    editPubspec('host', (pubspec) {
+      (pubspec['flutter_mini_app'] as Map)['dev_repository'] = configuration;
+    });
+  }
+
+  void editPubspec(String directory, void Function(Map<String, dynamic>) edit) {
+    final pubspec = jsonDecode(
+      file('$directory/pubspec.yaml').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    edit(pubspec);
+    write('$directory/pubspec.yaml', jsonEncode(pubspec));
   }
 
   void _saveMembers() => write(
