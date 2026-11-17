@@ -13,6 +13,47 @@ void main() {
   setUp(() => workspace = _Projects());
   tearDown(() => workspace.root.deleteSync(recursive: true));
 
+  test('help advertises only package building', () async {
+    final result = await workspace.run(['--help']);
+    expect(result.code, 0);
+    expect(result.output, contains('mini_app_tool build [options]'));
+    expect(result.output, isNot(contains('serve')));
+    expect(result.output, isNot(contains('list')));
+    expect(result.output, isNot(contains('--repository')));
+    expect(result.output, isNot(contains('--port')));
+  });
+
+  for (final command in ['list', 'serve']) {
+    test('the removed $command command is rejected', () async {
+      final result = await workspace.run([command]);
+      expect(result.code, 1);
+      expect(result.errors, contains('Unknown command: $command'));
+      expect(
+        Directory(p.join(workspace.root.path, 'host/build')).existsSync(),
+        isFalse,
+      );
+    });
+  }
+
+  for (final option in ['repository', 'port']) {
+    test('build rejects the removed --$option server option', () async {
+      workspace.addModule('weather');
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--$option',
+        option == 'port' ? '8088' : 'repository',
+        '--dry-run',
+      ]);
+      expect(result.code, 1);
+      expect(
+        result.errors,
+        contains('Could not find an option named "--$option"'),
+      );
+    });
+  }
+
   test('build rejects the removed group option', () async {
     workspace.addModule('weather');
 
@@ -34,7 +75,7 @@ void main() {
   });
 
   test(
-    'list describes only explicitly selected modules without a workspace',
+    'dry-run describes only explicitly selected modules without a workspace',
     () async {
       workspace.addModule('weather');
       workspace.addModule('calculator');
@@ -50,12 +91,12 @@ void main() {
         }),
       );
 
-      final all = await workspace.run(['list']);
+      final all = await workspace.run(['build', '--host', 'host', '--dry-run']);
       expect(all.code, 0, reason: all.errors);
       expect(_packages(all.output), ['calculator', 'weather']);
 
       final selected = await workspace.run(
-        ['list'],
+        ['build', '--host', 'host', '--dry-run'],
         modules: ['modules/weather'],
       );
       expect(selected.code, 0, reason: selected.errors);
@@ -80,7 +121,10 @@ void main() {
 
   test('an explicitly selected unmarked package is not a module', () async {
     workspace.addModule('shared', marked: false);
-    final result = await workspace.run(['list'], modules: ['modules/shared']);
+    final result = await workspace.run(
+      ['build', '--host', 'host', '--dry-run'],
+      modules: ['modules/shared'],
+    );
     expect(result.code, 1);
     expect(result.errors, contains('module'));
   });
@@ -276,6 +320,7 @@ void main() {
       value: 'apps',
     ),
     (directory: 'host', section: 'host', key: 'groups', value: ['apps']),
+    (directory: 'host', section: 'host', key: 'host_api_version', value: 2),
   ]) {
     test(
       'build rejects obsolete ${obsolete.section}.${obsolete.key}',
@@ -467,7 +512,12 @@ void main() {
             if (!keepNew) pubspec.remove('flutter_mini_app');
           });
 
-          final result = await workspace.run(['list', '--host', 'host']);
+          final result = await workspace.run([
+            'build',
+            '--host',
+            'host',
+            '--dry-run',
+          ]);
           expect(result.code, 1);
           expect(
             result.errors,
@@ -489,7 +539,12 @@ void main() {
           'initial': true,
         },
       );
-      final result = await workspace.run(['list']);
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--dry-run',
+      ]);
       expect(result.code, 1);
       expect(result.errors, contains('Unknown configuration keys: {initial}'));
     },
@@ -524,13 +579,18 @@ void main() {
     {'modul': {}},
   ]) {
     test(
-      'list rejects malformed flutter_mini_app namespace: $configuration',
+      'build rejects malformed flutter_mini_app namespace: $configuration',
       () async {
         workspace.addModule('weather');
         workspace.editPubspec('modules/weather', (pubspec) {
           pubspec['flutter_mini_app'] = configuration;
         });
-        final result = await workspace.run(['list']);
+        final result = await workspace.run([
+          'build',
+          '--host',
+          'host',
+          '--dry-run',
+        ]);
         expect(result.code, 1);
       },
     );
@@ -559,27 +619,31 @@ void main() {
       final catalogFile = workspace.file(
         '$output/repository/releases/forecast.versions.json',
       );
-      final catalog = jsonDecode(catalogFile.readAsStringSync()) as Map;
-      final release = (catalog['releases'] as Map)['1.2.3'] as Map;
-      final bytes = File.fromUri(
-        catalogFile.uri.resolve(release['packageUrl'] as String),
-      ).readAsBytesSync();
-      final verified =
-          MiniAppPackageVerifier(
-            verifier: DevHmacManifestSigner(
-              utf8.encode('test-only-signing-key'),
-            ),
-            expectedRuntimeId: workspace
-                .file('$output/runtime_id')
-                .readAsStringSync()
-                .trim(),
-          ).verify(
-            bytes,
-            expectedPackageSha256: release['packageSha256'] as String,
-          );
+      final catalog = MiniAppVersionCatalog.fromJson(
+        jsonDecode(catalogFile.readAsStringSync()),
+      );
+      final release = catalog.releases['1.2.3']!;
+      final bytes = File.fromUri(catalogFile.uri.resolve(release.packageUrl))
+          .readAsBytesSync();
+      final verified = MiniAppPackageVerifier(
+        verifier: DevHmacManifestSigner(utf8.encode('test-only-signing-key')),
+        expectedRuntimeId: workspace
+            .file('$output/runtime_id')
+            .readAsStringSync()
+            .trim(),
+      ).verify(bytes, expectedPackageSha256: release.packageSha256);
       expect(verified.manifest.appId, 'forecast');
       expect(verified.manifest.version, '1.2.3');
       expect(verified.manifest.buildId, 'release.7');
+      expect(verified.manifest.hostApiVersion, miniAppHostApiVersion);
+      final descriptor = workspace
+          .file('$output/runtime_compatibility.txt')
+          .readAsStringSync();
+      expect(descriptor, contains('hostApiVersion=$miniAppHostApiVersion\n'));
+      expect(
+        workspace.file('$output/runtime_id').readAsStringSync().trim(),
+        'sha256:${sha256Hex(utf8.encode(descriptor))}',
+      );
       expect(
         verified.manifest.modules['main']!.libraryPrefix,
         'miniapp/forecast/1.2.3/release.7',
@@ -796,7 +860,6 @@ void main() {
   for (final arguments in [
     ['build', '--dry-run'],
     ['build', '--host', 'host', '--dry-run'],
-    ['list'],
   ]) {
     test('explicit inputs are required: ${arguments.join(' ')}', () async {
       workspace.addModule('weather');
@@ -822,7 +885,7 @@ void main() {
   test('workspace is no longer a build input option', () async {
     workspace.addModule('weather');
     final result = await workspace.run([
-      'list',
+      'build',
       '--workspace',
       workspace.root.path,
     ]);
@@ -848,7 +911,6 @@ class _Projects {
           'host': {
             'entrypoint': 'lib/main.dart',
             'interface': 'interface.yaml',
-            'host_api_version': 2,
           },
         },
       }),

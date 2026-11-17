@@ -12,7 +12,7 @@ void main() {
     version: '1.0.0',
     buildId: 'mvp.1',
     runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-    hostApiVersion: 2,
+    hostApiVersion: miniAppHostApiVersion,
     modules: <String, MiniAppModuleManifest>{
       'main': MiniAppModuleManifest(
         file: 'modules/main.bytecode',
@@ -57,6 +57,31 @@ void main() {
     expect(verified.manifest.toJson(), isNot(contains('entryRoute')));
     expect(verified.moduleBytes('main'), <int>[0x44, 0x44, 0x4d, 0x01]);
     expect(utf8.decode(verified.assetBytes('message.txt')), 'hello asset');
+  });
+
+  test('an unsupported host API is still rejected by the package protocol', () {
+    final bytes = buildPackage();
+    final supported = verifier()
+        .verify(bytes, expectedPackageSha256: sha256Hex(bytes))
+        .manifest;
+    final incompatible = MiniAppManifest.fromJson({
+      ...supported.toJson(),
+      'hostApiVersion': miniAppHostApiVersion + 1,
+    });
+    expect(
+      () =>
+          MiniAppPackageBuilder(signer: DevHmacManifestSigner(signingKey))
+              .build(
+                manifest: incompatible,
+                modules: {
+                  'main': Uint8List.fromList([1]),
+                },
+                assets: {
+                  'message.txt': Uint8List.fromList([2]),
+                },
+              ),
+      throwsFormatException,
+    );
   });
 
   test('a changed manifest is rejected even with updated archive metadata', () {

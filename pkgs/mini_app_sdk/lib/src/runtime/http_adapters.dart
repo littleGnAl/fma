@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mini_app_protocol/mini_app_protocol.dart';
+
 import 'contracts.dart';
 import 'errors.dart';
 import 'package_manager.dart';
@@ -48,21 +50,19 @@ final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
     } on Object catch (error) {
       throw FormatException('Invalid release metadata JSON: $error');
     }
-    if (decoded is! Map<String, Object?> ||
-        decoded['schemaVersion'] != 1 ||
-        decoded['appId'] != appId ||
-        decoded['active'] is! Map<String, Object?>) {
+    final metadata = MiniAppReleaseMetadata.fromJson(decoded);
+    if (metadata.appId != appId) {
       throw const FormatException('Invalid release metadata document.');
     }
-    final active = decoded['active']! as Map<String, Object?>;
+    final active = metadata.active;
     final release = MiniAppRelease(
       appId: appId,
-      version: _requiredString(active, 'version'),
-      buildId: _requiredString(active, 'buildId'),
-      runtimeId: _requiredString(active, 'runtimeId'),
-      packageUri: metadataUri.resolve(_requiredString(active, 'packageUrl')),
-      packageSha256: _requiredString(active, 'packageSha256'),
-      packageSize: _requiredInt(active, 'packageSize'),
+      version: active.version,
+      buildId: active.buildId,
+      runtimeId: active.runtimeId,
+      packageUri: metadataUri.resolve(active.packageUrl),
+      packageSha256: active.packageSha256,
+      packageSize: active.packageSize,
     );
     if (release.runtimeId != runtimeId) {
       throw MiniAppException(
@@ -135,20 +135,4 @@ final class _HttpStatusException extends HttpException {
   _HttpStatusException(this.statusCode, Uri uri)
     : super('GET $uri returned HTTP $statusCode.', uri: uri);
   final int statusCode;
-}
-
-String _requiredString(Map<String, Object?> json, String key) {
-  final value = json[key];
-  if (value is! String || value.isEmpty) {
-    throw FormatException('$key must be a non-empty string.');
-  }
-  return value;
-}
-
-int _requiredInt(Map<String, Object?> json, String key) {
-  final value = json[key];
-  if (value is! int || value < 0) {
-    throw FormatException('$key must be a non-negative integer.');
-  }
-  return value;
 }

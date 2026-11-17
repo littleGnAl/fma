@@ -177,7 +177,7 @@ final class BuildPlan {
         'packageConfigSha256': await hashFile(host.package.packageConfig),
         'dartVmProfile': 'false',
         'dartVmProduct': '${mode == 'release'}',
-        'hostApiVersion': '${host.hostApiVersion}',
+        'hostApiVersion': '$miniAppHostApiVersion',
       }.entries.map((entry) => '${entry.key}=${entry.value}\n').join();
       final runtimeId = 'sha256:${sha256Hex(utf8.encode(descriptor))}';
       File(p.join(staging.path, 'runtime_compatibility.txt'))
@@ -263,7 +263,7 @@ final class BuildPlan {
     Directory(p.join(repository.path, 'packages')).createSync(recursive: true);
     Directory(p.join(repository.path, 'releases')).createSync();
     final signer = DevHmacManifestSigner(utf8.encode(signingKey!));
-    final releases = <String, Map<String, Object?>>{};
+    final releases = <String, Map<String, MiniAppPackageMetadata>>{};
     packaged.sort((a, b) => a.version.compareTo(b.version));
     for (final module in packaged) {
       final app = module.miniApp!;
@@ -282,7 +282,7 @@ final class BuildPlan {
           version: version,
           buildId: app.buildId,
           runtimeId: runtimeId,
-          hostApiVersion: host.hostApiVersion,
+          hostApiVersion: miniAppHostApiVersion,
           modules: {
             'main': MiniAppModuleManifest(
               file: 'modules/main.bytecode',
@@ -306,24 +306,23 @@ final class BuildPlan {
       ).verify(bytes, expectedPackageSha256: hash);
       final name = '${app.appId}-$version-$hash.fmp';
       File(p.join(repository.path, 'packages', name)).writeAsBytesSync(bytes);
-      (releases[app.appId] ??= {})[version] = {
-        'version': version,
-        'buildId': app.buildId,
-        'runtimeId': runtimeId,
-        'packageUrl': '../packages/$name',
-        'packageSha256': hash,
-        'packageSize': bytes.length,
-      };
+      (releases[app.appId] ??= {})[version] = MiniAppPackageMetadata(
+        version: version,
+        buildId: app.buildId,
+        runtimeId: runtimeId,
+        packageUrl: '../packages/$name',
+        packageSha256: hash,
+        packageSize: bytes.length,
+      );
     }
     for (final app in releases.entries) {
-      File(p.join(repository.path, 'releases', '${app.key}.versions.json'))
-          .writeAsStringSync(
-            canonicalJsonEncode({
-              'schemaVersion': 1,
-              'appId': app.key,
-              'releases': app.value,
-            }),
-          );
+      File(
+        p.join(repository.path, 'releases', '${app.key}.versions.json'),
+      ).writeAsStringSync(
+        canonicalJsonEncode(
+          MiniAppVersionCatalog(appId: app.key, releases: app.value).toJson(),
+        ),
+      );
     }
   }
 }

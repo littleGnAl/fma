@@ -3,6 +3,8 @@
 Flutter DDM first-party mini-app runtime. `mini_app_sdk.dart` is the business
 entry; `mini_app_host.dart` adds host installation and external adapters. Loader,
 session, route container, queue, and reference management stay internal.
+The SDK has no dependency on example packages. Examples supply business Widgets,
+business UI exports, integration settings, and acceptance orchestration.
 
 ## Host integration
 
@@ -148,7 +150,13 @@ is a startup checkpoint, not crash isolation for arbitrary business Widgets.
 
 ## Verification
 
-From the repository root, `./examples/mini_app_host/tool/test_mini_app_mvp.sh` runs protocol,
-public SDK and adapter tests, builds real DDM modules, and runs the online and
-offline Simulator smoke. An installed iOS Simulator device is required. See
-the [workspace guide](../../README.md) for toolchain setup and manual commands.
+From the repository root, `./tool/test.sh` resolves dependencies, runs static
+analysis, and executes the package tests. SDK adapter tests live in
+`test/runtime/` and use the public `mini_app_host.dart` entry.
+
+For full verification, run
+`./examples/mini_app_host/tool/test_mini_app_mvp.sh`. It includes the ordinary
+checks, then builds real DDM modules and runs the online and offline Simulator
+smoke, so there is no need to run both commands in sequence. An installed iOS
+Simulator device is required. See the [workspace guide](../../README.md) for
+toolchain setup and manual commands.

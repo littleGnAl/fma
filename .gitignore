@@ -8,4 +8,4 @@
 /pkgs/**/build/
 /examples/**/.dart_tool/
 /examples/**/build/
-/examples/ddm_experiments/host/assets/ddm/*.bytecode
+.DS_Store

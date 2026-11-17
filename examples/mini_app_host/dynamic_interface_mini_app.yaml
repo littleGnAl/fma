@@ -1,6 +1,6 @@
 # Host contract for the first-party Flutter DDM mini-app MVP.
 can-be-used-as-type:
-  - library: 'package:host_api/material_mini_app.dart'
+  - library: 'package:mini_app_material/mini_app_material.dart'
   - library: 'package:mini_app_sdk/mini_app_sdk.dart'
   - library: 'dart:typed_data'
 
@@ -12,13 +12,13 @@ callable:
   - library: 'dart:core'
   - library: 'dart:convert'
   - library: 'dart:typed_data'
-  - library: 'package:host_api/material_mini_app.dart'
+  - library: 'package:mini_app_material/mini_app_material.dart'
   - library: 'package:mini_app_sdk/mini_app_sdk.dart'
 
 extendable:
-  - library: 'package:host_api/material_mini_app.dart'
+  - library: 'package:mini_app_material/mini_app_material.dart'
   - library: 'package:mini_app_sdk/mini_app_sdk.dart'
 
 can-be-overridden:
-  - library: 'package:host_api/material_mini_app.dart'
+  - library: 'package:mini_app_material/mini_app_material.dart'
   - library: 'package:mini_app_sdk/mini_app_sdk.dart'

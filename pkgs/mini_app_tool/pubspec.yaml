@@ -1,5 +1,5 @@
 name: mini_app_tool
-description: Declarative workspace discovery and Flutter DDM mini-app builds.
+description: Flutter DDM mini-app compilation and package builds.
 publish_to: none
 version: 0.1.0
 

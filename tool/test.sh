@@ -6,10 +6,6 @@ DART="${FLUTTER_ROOT:-$WORKSPACE_ROOT/flutter}/bin/cache/dart-sdk/bin/dart"
 export PUB_HOSTED_URL="${PUB_HOSTED_URL:-https://pub.flutter-io.cn}"
 cd "$WORKSPACE_ROOT"
 "$DART" pub get
-(
-  cd "$WORKSPACE_ROOT/examples/ddm_experiments"
-  "$DART" pub get
-)
 "$DART" analyze pkgs
 "$DART" analyze examples
 for package in "$WORKSPACE_ROOT"/pkgs/*; do

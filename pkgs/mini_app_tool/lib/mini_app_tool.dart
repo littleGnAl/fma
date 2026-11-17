@@ -5,7 +5,6 @@ import 'package:args/args.dart';
 import 'package:path/path.dart' as p;
 
 import 'src/build.dart';
-import 'src/server.dart';
 import 'src/project.dart';
 
 export 'src/build.dart' show CommandRunner;
@@ -29,62 +28,32 @@ Future<int> runMiniAppTool(
     ..addOption('output')
     ..addOption('entrypoint')
     ..addOption('interface')
-    ..addOption('repository')
-    ..addOption('port', defaultsTo: '8088')
     ..addFlag('dry-run', negatable: false)
     ..addFlag('help', abbr: 'h', negatable: false);
   try {
     final options = parser.parse(arguments);
     if (options.flag('help') || options.rest.isEmpty) {
-      out.writeln(
-        'mini_app_tool <list|build|serve> [options]\n${parser.usage}',
-      );
+      out.writeln('mini_app_tool build [options]\n${parser.usage}');
       return 0;
     }
     if (options.rest.length != 1)
       throw const FormatException('Expected one command.');
     final command = options.rest.single;
-    if (command == 'serve') {
-      final directory = options.option('repository');
-      if (directory == null)
-        throw const FormatException('serve requires --repository.');
-      final port = int.tryParse(options.option('port')!);
-      if (port == null || port < 0 || port > 65535)
-        throw const FormatException('Invalid port.');
-      await serveRepository(Directory(directory).absolute, port, out);
-      return 0;
-    }
-    if (command != 'list' && command != 'build')
-      throw FormatException('Unknown command: $command');
+    if (command != 'build') throw FormatException('Unknown command: $command');
     final hostPath = options.option('host');
-    final host = hostPath == null
-        ? null
-        : HostConfiguration(
-            BuildPackage.load(hostPath),
-            entrypoint: options.option('entrypoint'),
-            interface: options.option('interface'),
-          );
+    if (hostPath == null)
+      throw const FormatException('build requires --host <project directory>.');
+    final host = HostConfiguration(
+      BuildPackage.load(hostPath),
+      entrypoint: options.option('entrypoint'),
+      interface: options.option('interface'),
+    );
     final modulePaths = options.multiOption('module');
     if (modulePaths.isEmpty)
       throw const FormatException(
         'Specify at least one --module <project directory>.',
       );
     final modules = loadModules(modulePaths);
-    if (command == 'list') {
-      out.writeln(
-        const JsonEncoder.withIndent('  ').convert({
-          'modules': modules
-              .map(
-                (module) =>
-                    module.toJson(host?.package.directory ?? Directory.current),
-              )
-              .toList(),
-        }),
-      );
-      return 0;
-    }
-    if (host == null)
-      throw const FormatException('build requires --host <project directory>.');
     final mode = options.option('mode')!;
     final plan = BuildPlan(
       host: host,

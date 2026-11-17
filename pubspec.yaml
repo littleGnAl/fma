@@ -6,13 +6,14 @@ environment:
 
 workspace:
   - pkgs/mini_app_protocol
-  - pkgs/mini_app_runtime
+  - pkgs/mini_app_server
   - pkgs/mini_app_sdk
   - pkgs/mini_app_tool
   - examples/mini_app_host
-  - examples/mini_apps/hello_shared
-  - examples/mini_apps/hello_v1
-  - examples/mini_apps/hello_v2
+  - examples/mini_apps/example_shared
+  - examples/mini_apps/example_a_v1
+  - examples/mini_apps/example_a_v2
+  - examples/mini_apps/example_b
 
 dependency_overrides:
   # This archive-based Flutter checkout reports 0.0.0-unknown. Use the

@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'hash.dart';
 import 'manifest.dart';
 import 'signature.dart';
+import 'version.dart';
 
 enum MiniAppPackageError {
   invalidManifest,
@@ -295,7 +296,7 @@ void _requireSameKeys(
 
 void _validateManifest(MiniAppManifest manifest) {
   if (manifest.schemaVersion != 2 ||
-      manifest.hostApiVersion != 2 ||
+      manifest.hostApiVersion != miniAppHostApiVersion ||
       manifest.appId.isEmpty ||
       manifest.version.isEmpty ||
       manifest.buildId.isEmpty ||

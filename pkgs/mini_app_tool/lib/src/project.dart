@@ -95,7 +95,7 @@ final class HostConfiguration {
       package.configuration['host'],
       'flutter_mini_app.host',
     );
-    checkKeys(config, {'entrypoint', 'interface', 'host_api_version'});
+    checkKeys(config, {'entrypoint', 'interface'});
     this.entrypoint = existingFile(
       package.directory.path,
       entrypoint ?? requiredString(config, 'entrypoint'),
@@ -104,16 +104,11 @@ final class HostConfiguration {
       package.directory.path,
       interface ?? requiredString(config, 'interface'),
     );
-    final api = config['host_api_version'];
-    if (api != 2)
-      throw const FormatException('This SDK requires host_api_version: 2.');
-    hostApiVersion = api as int;
   }
 
   final BuildPackage package;
   late final File entrypoint;
   late final File interface;
-  late final int hostApiVersion;
 }
 
 final class DynamicModuleConfiguration {

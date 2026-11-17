@@ -1,0 +1,10 @@
+name: mini_app_material
+description: Material exports allowed by the MiniApp example host.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter

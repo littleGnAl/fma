@@ -1,0 +1,20 @@
+name: mini_app_server
+description: Local Flutter mini-app package distribution and publication server.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  args: ^2.7.0
+  mini_app_protocol: any
+  path: ^1.9.1
+
+dev_dependencies:
+  test: ^1.26.2
+
+executables:
+  mini_app_server:

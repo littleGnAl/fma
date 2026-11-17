@@ -16,15 +16,6 @@ const miniAppDevSigningKey = String.fromEnvironment(
 );
 const miniAppAutorunSmoke = bool.fromEnvironment('MINI_APP_AUTORUN_SMOKE');
 const miniAppSmokeRunId = String.fromEnvironment('MINI_APP_SMOKE_RUN_ID');
-const miniAppHelloV1Version = String.fromEnvironment(
-  'MINI_APP_HELLO_V1_VERSION',
-  defaultValue: 'missing-v1-version',
-);
-const miniAppHelloV2Version = String.fromEnvironment(
-  'MINI_APP_HELLO_V2_VERSION',
-  defaultValue: 'missing-v2-version',
-);
-
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
@@ -34,8 +25,6 @@ void main() {
       developmentSigningKey: miniAppDevSigningKey,
       autorunSmoke: miniAppAutorunSmoke,
       smokeRunId: miniAppSmokeRunId,
-      helloV1Version: miniAppHelloV1Version,
-      helloV2Version: miniAppHelloV2Version,
     ),
   );
 }

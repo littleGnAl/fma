@@ -36,12 +36,12 @@ cd "$APP_ROOT"
 
 if [[ "${SKIP_DDM_BYTECODE_BUILD:-false}" != true ]]; then
   "$WORKSPACE_ROOT/tool/mini_app.sh" build --host "$APP_ROOT" \
-    --module "$WORKSPACE_ROOT/examples/mini_apps/hello_v1" \
-    --module "$WORKSPACE_ROOT/examples/mini_apps/hello_v2" \
+    --module "$WORKSPACE_ROOT/examples/mini_apps/example_a_v1" \
+    --module "$WORKSPACE_ROOT/examples/mini_apps/example_a_v2" \
+    --module "$WORKSPACE_ROOT/examples/mini_apps/example_b" \
     --interface "${INTERFACE#"$APP_ROOT/"}"
 fi
 
-load_demo_versions
 RUNTIME_ID_FILE="$BUILD_DIR/runtime_id"
 [[ -f "$RUNTIME_ID_FILE" ]] || {
   echo "error: runtime compatibility ID not found: $RUNTIME_ID_FILE" >&2
@@ -64,8 +64,6 @@ export MINI_APP_RUNTIME_ID
   "--dart-define=MINI_APP_DEV_SIGNING_KEY=$MINI_APP_DEV_SIGNING_KEY" \
   "--dart-define=MINI_APP_AUTORUN_SMOKE=$MINI_APP_AUTORUN_SMOKE" \
   "--dart-define=MINI_APP_SMOKE_RUN_ID=$MINI_APP_SMOKE_RUN_ID" \
-  "--dart-define=MINI_APP_HELLO_V1_VERSION=$MINI_APP_HELLO_V1_VERSION" \
-  "--dart-define=MINI_APP_HELLO_V2_VERSION=$MINI_APP_HELLO_V2_VERSION" \
   "--extra-front-end-options=--dynamic-interface=$INTERFACE"
 
 APP_BUNDLE="$APP_ROOT/build/ios/iphonesimulator/Runner.app"
@@ -96,5 +94,6 @@ if [[ -n "${SIMULATOR_ID:-}" ]]; then
   open -a Simulator
   xcrun simctl bootstatus "$SIMULATOR_ID" -b
   xcrun simctl install "$SIMULATOR_ID" "$APP_BUNDLE"
-  xcrun simctl launch "$SIMULATOR_ID" "${APP_BUNDLE_ID:-dev.flutter.ddm.ddmApp}"
+  xcrun simctl launch --terminate-running-process \
+    "$SIMULATOR_ID" "${APP_BUNDLE_ID:-dev.flutter.ddm.ddmApp}"
 fi
