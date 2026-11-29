@@ -7,7 +7,7 @@
 ```text
 pkgs/
   mini_app_sdk/       App、导航、共享组件及内部运行时实现
-  mini_app_protocol/  .fmp、分发元数据、host API 版本与验签协议
+  mini_app_protocol/  .fma、分发元数据、host API 版本与验签协议
   mini_app_tool/      工程输入、bytecode 编译、打包
   mini_app_server/    独立的包存储、版本发布与下载服务
   dynamic_modules/   固定 Dart SDK 对应的 DDM loader
@@ -129,7 +129,7 @@ curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_b/active?version=1.0.0'
 
 服务重启后需重新发布。完整操作见 [MiniApp 宿主手动运行](examples/mini_app_host/README.md)；自动验收脚本会依次发布 v1、v2 并回退到 v1。
 
-新增模块时在命令中增加 `--module <工程目录>`，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fmp` 和按 App 分类的版本包清单。`build --dry-run` 只检查输入、展示计划，不执行 `pub get` 或编译。
+新增模块时在命令中增加 `--module <工程目录>`，不需要修改 tool。未声明 `mini_app` 的原始 DDM 模块只生成 bytecode；声明后同时生成签名 `.fma` 和按 App 分类的版本包清单。`build --dry-run` 只检查输入、展示计划，不执行 `pub get` 或编译。
 
 默认输出位于 `<宿主工程>/build/mini_apps/<debug|release>/`，包含 `build.json`、`host.dill`、`modules/`、`runtime_id`、`runtime_compatibility.txt`，以及可选的 `repository/`。完整字段、校验和选项见 [构建工具协议](pkgs/mini_app_tool/README.md)。
 

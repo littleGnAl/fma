@@ -19,7 +19,7 @@ import 'package:mini_app_sdk/mini_app_sdk.dart';
 final navigatorKey = GlobalKey<NavigatorState>();
 final manager = MiniAppManager.http(
   baseUri: Uri.parse('https://your-release-service.example/'),
-  runtimeId: runtimeId, // Generated alongside the host and .fmp packages.
+  runtimeId: runtimeId, // Generated alongside the host and .fma packages.
   cacheDirectory: Directory(cachePath),
   verifier: manifestVerifier,
 );
@@ -108,7 +108,7 @@ class ShopApp implements MiniApp {
 `ShopHome` and `ProductCard` are business Widgets. Factory parameters select the
 export; `MiniPageContext` contains only the owning `scope`. Validate arguments
 inside factories. There is no Definition, Config, registration API, or manifest
-route table. The `.fmp` manifest still signs identity, runtime compatibility,
+route table. The `.fma` manifest still signs identity, runtime compatibility,
 module and asset hashes. This SDK requires manifest schema 2 / host API 2.
 
 App pages use `MiniAppNavigator.of(context).push('/detail', args: value)` and
@@ -158,5 +158,5 @@ For full verification, run
 `./examples/mini_app_host/tool/test_mini_app_mvp.sh`. It includes the ordinary
 checks, then builds real DDM modules and runs the online and offline Simulator
 smoke, so there is no need to run both commands in sequence. An installed iOS
-Simulator device is required. See the [workspace guide](../../README.md) for
+Simulator device is required. See the [workspace guide](https://github.com/littleGnAl/fma/blob/main/README.md) for
 toolchain setup and manual commands.

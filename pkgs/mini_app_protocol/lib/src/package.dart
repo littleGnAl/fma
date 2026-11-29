@@ -8,29 +8,54 @@ import 'manifest.dart';
 import 'signature.dart';
 import 'version.dart';
 
+/// Failure categories reported while verifying an `.fma` package.
 enum MiniAppPackageError {
+  /// The manifest structure, declarations, or archive paths are invalid.
   invalidManifest,
+
+  /// A digest, signature, ZIP structure, or archive size check failed.
   integrityFailed,
+
+  /// The manifest runtime identifier differs from the expected host runtime.
   incompatibleRuntime,
 }
 
 final _sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
 
+/// A package verification failure with a machine-readable category.
 final class MiniAppPackageException implements Exception {
+  /// Describes a failure using [code] and a diagnostic [message].
   const MiniAppPackageException(this.code, this.message);
 
+  /// Category callers can use to handle the failure.
   final MiniAppPackageError code;
+
+  /// Human-readable diagnostic; callers should branch on [code] instead.
   final String message;
 
   @override
   String toString() => 'MiniAppPackageException($code): $message';
 }
 
+/// Builds signed ZIP-based `.fma` packages from module and resource bytes.
 final class MiniAppPackageBuilder {
+  /// Creates a builder using [signer] to authenticate the manifest.
   const MiniAppPackageBuilder({required this.signer});
 
+  /// Signs the exact canonical UTF-8 manifest stored in the archive.
   final ManifestSigner signer;
 
+  /// Builds a signed archive from [manifest] and its payloads.
+  ///
+  /// [modules] is keyed by logical module name and [assets] by relative resource
+  /// path. Their keys must exactly match the corresponding [manifest] maps.
+  /// Replaces the supplied hashes and sizes with values calculated from the
+  /// payloads, leaving [manifest] unchanged. Resources are stored under `assets/`,
+  /// and module paths come from their declarations.
+  ///
+  /// Throws [ArgumentError] when payload keys differ and [FormatException] for
+  /// unsupported manifest/API versions or invalid declarations. It does not
+  /// load or inspect the bytecode or enforce the verifier's expansion limits.
   Uint8List build({
     required MiniAppManifest manifest,
     required Map<String, Uint8List> modules,
@@ -84,13 +109,18 @@ final class MiniAppPackageBuilder {
   }
 }
 
+/// Authenticates package metadata and payloads before the runtime uses them.
 final class MiniAppPackageVerifier {
+  /// Creates a package verifier using [verifier] and [expectedRuntimeId].
   const MiniAppPackageVerifier({
     required this.verifier,
     required this.expectedRuntimeId,
   });
 
+  /// Authenticates the stored manifest bytes against `manifest.sig`.
   final ManifestVerifier verifier;
+
+  /// Runtime compatibility identifier required of every accepted package.
   final String expectedRuntimeId;
 
   static const _maximumEntryCount = 1024;
@@ -99,6 +129,17 @@ final class MiniAppPackageVerifier {
   static const _maximumManifestBytes = 1024 * 1024;
   static const _maximumSignatureBytes = 4096;
 
+  /// Verifies [packageBytes] and returns its manifest and payloads.
+  ///
+  /// [expectedPackageSha256] is the expected lowercase hexadecimal SHA-256
+  /// digest of the entire archive, usually obtained from release metadata.
+  /// Checks the archive digest, ZIP integrity and expansion limits, safe and
+  /// declared paths, manifest signature and canonical encoding, host API and
+  /// runtime compatibility, and payload hashes and sizes.
+  ///
+  /// Throws [MiniAppPackageException] when a package validation check fails.
+  /// This verifies integrity and declared runtime compatibility, but does not
+  /// check whether the bytecode can be loaded or executed.
   VerifiedMiniAppPackage verify(
     Uint8List packageBytes, {
     required String expectedPackageSha256,
@@ -250,6 +291,10 @@ final class MiniAppPackageVerifier {
   }
 }
 
+/// Package data accepted by [MiniAppPackageVerifier].
+///
+/// Module and resource accessors return copies to protect the stored payloads
+/// from modification.
 final class VerifiedMiniAppPackage {
   VerifiedMiniAppPackage._({
     required this.manifest,
@@ -259,11 +304,18 @@ final class VerifiedMiniAppPackage {
   }) : _modules = Map<String, Uint8List>.unmodifiable(modules),
        _assets = Map<String, Uint8List>.unmodifiable(assets);
 
+  /// Manifest whose signature, declarations, and compatibility were verified.
   final MiniAppManifest manifest;
+
+  /// Verified lowercase hexadecimal SHA-256 digest of the complete archive.
   final String packageSha256;
   final Map<String, Uint8List> _modules;
   final Map<String, Uint8List> _assets;
 
+  /// Returns a fresh copy of the module bytes for logical [name].
+  ///
+  /// [name] is a key in [MiniAppManifest.modules], not an archive path. Throws
+  /// [ArgumentError] if the module was not declared.
   Uint8List moduleBytes(String name) {
     final bytes = _modules[name];
     if (bytes == null) {
@@ -272,6 +324,10 @@ final class VerifiedMiniAppPackage {
     return Uint8List.fromList(bytes);
   }
 
+  /// Returns a fresh copy of the resource bytes at relative [path].
+  ///
+  /// [path] is a key in [MiniAppManifest.assets], without the archive's
+  /// `assets/` prefix. Throws [ArgumentError] if the resource was not declared.
   Uint8List assetBytes(String path) {
     final bytes = _assets[path];
     if (bytes == null) {

@@ -623,6 +623,7 @@ void main() {
         jsonDecode(catalogFile.readAsStringSync()),
       );
       final release = catalog.releases['1.2.3']!;
+      expect(release.packageUrl, endsWith('.fma'));
       final bytes = File.fromUri(catalogFile.uri.resolve(release.packageUrl))
           .readAsBytesSync();
       final verified = MiniAppPackageVerifier(

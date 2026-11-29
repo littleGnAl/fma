@@ -39,7 +39,7 @@ class PackageFixture {
       version: version,
       buildId: 'test-$version',
       runtimeId: 'test-runtime',
-      packageUri: Uri.parse('https://example.test/$appId-$version.fmp'),
+      packageUri: Uri.parse('https://example.test/$appId-$version.fma'),
       packageSha256: sha256Hex(bytes),
       packageSize: bytes.length,
     );

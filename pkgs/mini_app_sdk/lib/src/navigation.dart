@@ -1,6 +1,19 @@
 part of 'sdk.dart';
 
+/// Opens mini-app pages and returns their results through [MiniAppHost].
+///
+/// Each push creates a new page, even when it reuses an App session. Requests
+/// open in order; earlier pages can remain open while the next request starts.
 abstract interface class MiniAppNavigator {
+  /// Returns the navigator for the nearest mini-app scope above [context].
+  ///
+  /// Shared components navigate within their provider by default. Host UI must
+  /// pass an App ID to [push]. This navigator is tied to [context] and is only
+  /// valid while the Widget is mounted.
+  ///
+  /// Throws [MiniAppException] with [MiniAppErrorCode.sourceDisposed] if the
+  /// context is unmounted, or [MiniAppErrorCode.navigatorUnavailable] if no
+  /// Host is installed above it.
   static MiniAppNavigator of(BuildContext context) {
     if (!context.mounted) {
       throw const MiniAppException(
@@ -18,30 +31,93 @@ abstract interface class MiniAppNavigator {
     return _Navigator(binding.source, context);
   }
 
+  /// Opens [route] and waits for the page to return a result of type [T].
+  ///
+  /// [route] must be an absolute path such as `/detail`, without a query,
+  /// fragment, backslash, or empty, `.` or `..` segments.
+  ///
+  /// Omit [appId] to use the calling App's session. Pass a non-empty [appId] to
+  /// open an App managed by the Host's Navigator. These sessions are separate
+  /// from component-provider sessions. Host UI must supply [appId].
+  ///
+  /// The SDK passes [args] directly to the page factory and lifecycle events,
+  /// without serialization. The App validates the arguments.
+  ///
+  /// Starting an App shows a splash while preparing its page. A running session
+  /// opens the page directly. Retry uses the same Future, which remains pending
+  /// while the splash waits for a retry action. Cancelling preparation or
+  /// returning without a result completes with null; other preparation errors
+  /// complete with [MiniAppException]. Disposing the calling context cancels
+  /// pending preparation.
   Future<T?> push<T extends Object?>(
     String route, {
     String? appId,
     Object? args,
   });
+
+  /// Pops the current mini-app page and completes its [push] with [result].
+  ///
+  /// [T] must match the page's result type. Apps and components can only pop
+  /// a current page in their own session. Host UI can pop any current mini-app
+  /// page. A cross-App provider cannot pop the page that embeds its component.
+  ///
+  /// Throws [MiniAppException] with [MiniAppErrorCode.navigationDenied] when
+  /// there is no permitted, poppable page, or
+  /// [MiniAppErrorCode.sourceDisposed] when the caller has been disposed.
   void pop<T extends Object?>([T? result]);
 }
 
+/// Builds the splash Widget from the preparation state in [splash].
+///
+/// The Host calls this again when preparation state changes.
 typedef MiniAppSplashWidgetBuilder = Widget Function(
   BuildContext context,
   MiniAppSplashContext splash,
 );
 
+/// Preparation status and actions for a navigation splash.
 abstract interface class MiniAppSplashContext {
+  /// App being opened.
   String get appId;
+
+  /// Absolute page path requested within the App.
   String get route;
+
+  /// Current preparation stage, including waiting for a retry.
   MiniAppPreparationStage get stage;
+
+  /// Download fraction, or null when progress is unknown.
+  ///
+  /// Currently always null because the transport returns complete packages.
   double? get downloadProgress;
+
+  /// Preparation error awaiting a retry or cancellation, or null.
   MiniAppException? get error;
+
+  /// Retries preparation after a recoverable failure, or null when unavailable.
+  ///
+  /// Continues the original navigation Future. The callback has no effect
+  /// after its attempt ends or the request is cancelled.
   VoidCallback? get retry;
+
+  /// Cancels preparation, removes the splash, and returns null to the caller.
+  ///
+  /// Has no effect after preparation completes or the request finishes. Shared
+  /// downloads or code loading may continue, but this page will not open.
   VoidCallback get cancel;
 }
 
+/// Installs the manager and navigation scope above a host Navigator.
+///
+/// Use the same [navigatorKey] as the enclosing `MaterialApp` and wrap its
+/// Navigator in `MaterialApp.builder`. Only one Host may use a given key.
+/// Replace this Widget with a new key to change [manager] or [navigatorKey].
+///
+/// The caller owns [manager]. Unmount its Hosts before awaiting manager
+/// shutdown. Disposing a Host cancels pending requests and leaves the manager
+/// available to other Hosts.
 class MiniAppHost extends StatefulWidget {
+  /// Installs mini-app services for [child] using [manager] and [navigatorKey].
   const MiniAppHost({
     super.key,
     required this.manager,
@@ -50,9 +126,16 @@ class MiniAppHost extends StatefulWidget {
     this.splashWidgetBuilder,
   });
 
+  /// Manager used for this Host's lifetime.
   final MiniAppManager manager;
+
+  /// Key of the Navigator on which mini-app routes are pushed.
   final GlobalKey<NavigatorState> navigatorKey;
+
+  /// Subtree containing that Navigator and host UI that uses the SDK.
   final Widget child;
+
+  /// Custom preparation UI; null uses the SDK's default splash.
   final MiniAppSplashWidgetBuilder? splashWidgetBuilder;
 
   @override

@@ -1,5 +1,6 @@
 /// Package information shared by build catalogs and published releases.
 final class MiniAppPackageMetadata {
+  /// Creates metadata without validating its fields.
   const MiniAppPackageMetadata({
     required this.version,
     required this.buildId,
@@ -9,6 +10,11 @@ final class MiniAppPackageMetadata {
     required this.packageSize,
   });
 
+  /// Parses package metadata.
+  ///
+  /// Throws [FormatException] unless [value] has the required non-empty strings
+  /// and a non-negative integer [packageSize]. Does not check URL or digest
+  /// syntax or interpret version strings.
   factory MiniAppPackageMetadata.fromJson(Object? value) {
     final json = _object(value, 'package metadata');
     final size = json['packageSize'];
@@ -27,13 +33,27 @@ final class MiniAppPackageMetadata {
     );
   }
 
+  /// Version of the application contained in the package.
   final String version;
+
+  /// Identifier of the build within [version].
   final String buildId;
+
+  /// Compatibility identifier required of the loading host.
   final String runtimeId;
+
+  /// Download URL, which may be relative to the metadata URL.
+  ///
+  /// This model stores the string unchanged and does not restrict its scheme.
   final String packageUrl;
+
+  /// Expected lowercase hexadecimal SHA-256 digest of the complete archive.
   final String packageSha256;
+
+  /// Size of the complete archive in bytes, before decompression.
   final int packageSize;
 
+  /// Returns JSON-compatible package fields without a schema wrapper.
   Map<String, Object?> toJson() => {
     'version': version,
     'buildId': buildId,
@@ -46,11 +66,19 @@ final class MiniAppPackageMetadata {
 
 /// Available packages; the catalog does not select a published version.
 final class MiniAppVersionCatalog {
+  /// Creates a catalog with an unmodifiable copy of [releases].
+  ///
+  /// Does not validate [appId] or version keys.
   MiniAppVersionCatalog({
     required this.appId,
     required Map<String, MiniAppPackageMetadata> releases,
   }) : releases = Map.unmodifiable(releases);
 
+  /// Parses a schema-1 version catalog.
+  ///
+  /// Throws [FormatException] for malformed fields, an unsupported schema, or
+  /// a release key that differs from its package version. Ignores unknown
+  /// fields.
   factory MiniAppVersionCatalog.fromJson(Object? value) {
     final json = _document(value, 'version catalog');
     final releases = _object(json['releases'], 'releases').map((key, value) {
@@ -68,9 +96,13 @@ final class MiniAppVersionCatalog {
     );
   }
 
+  /// Stable identity of the application described by this document.
   final String appId;
+
+  /// Available packages keyed by version; the map is unmodifiable.
   final Map<String, MiniAppPackageMetadata> releases;
 
+  /// Returns a schema-1 catalog document.
   Map<String, Object?> toJson() => {
     'schemaVersion': 1,
     'appId': appId,
@@ -82,8 +114,13 @@ final class MiniAppVersionCatalog {
 
 /// The server's published selection returned to the SDK.
 final class MiniAppReleaseMetadata {
+  /// Creates release metadata without validating its fields.
   const MiniAppReleaseMetadata({required this.appId, required this.active});
 
+  /// Parses a schema-1 release document and its selected package metadata.
+  ///
+  /// Throws [FormatException] for malformed required fields or an unsupported
+  /// schema. Unknown fields are ignored.
   factory MiniAppReleaseMetadata.fromJson(Object? value) {
     final json = _document(value, 'release metadata');
     return MiniAppReleaseMetadata(
@@ -92,9 +129,15 @@ final class MiniAppReleaseMetadata {
     );
   }
 
+  /// Stable identity of the application described by this document.
   final String appId;
+
+  /// Package selected for new opens by the server.
+  ///
+  /// Existing runtime sessions may remain pinned to a different version.
   final MiniAppPackageMetadata active;
 
+  /// Returns a schema-1 release document containing the selected package.
   Map<String, Object?> toJson() => {
     'schemaVersion': 1,
     'appId': appId,

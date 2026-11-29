@@ -69,7 +69,7 @@ Flutter 方案不需要复制微信的“JS 逻辑层 + WebView 渲染层”。�
 
 ```text
 构建侧
-  Host Build Kit ──> MiniApp Compiler ──> signed .fmp package
+  Host Build Kit ──> MiniApp Compiler ──> signed .fma package
                                               │
                                       Artifact Repository/CDN
                                               │
@@ -165,10 +165,10 @@ FlutterEngine
 
 ## 5. 小程序包格式
 
-建议定义独立扩展名，例如 `.fmp`（Flutter Mini Program），第一版可使用 ZIP 容器：
+建议定义独立扩展名，例如 `.fma`（Flutter Mini App），第一版可使用 ZIP 容器：
 
 ```text
-hello-1.2.0.fmp
+hello-1.2.0.fma
 ├── manifest.json
 ├── manifest.sig
 ├── modules/
@@ -207,7 +207,7 @@ bytecode 不是完整的小程序包。外层容器负责资源、元数据和�
 
 设计要求：
 
-- Release Metadata 负责声明 `.fmp` 文件 URL、总大小和归档 hash。
+- Release Metadata 负责声明 `.fma` 文件 URL、总大小和归档 hash。
 - `manifest.sig` 对规范化后的 `manifest.json` 签名。
 - manifest 中每个 payload 都带 hash 和大小，安装时逐项验证。
 - `appId`、版本、payload 和 runtime 兼容关系以签名 manifest 为准。
@@ -263,7 +263,7 @@ dart2bytecode
 1. 收集 bytecode 与静态资源；
 2. 生成 manifest 和逐文件 hash；
 3. 使用发布密钥签名 manifest；
-4. 生成 `.fmp`；
+4. 生成 `.fma`；
 5. 写入本地产物与各版本包清单；后续上传和服务端发布分别处理，`build` 不选择发布版本。
 
 同一个业务版本可以拥有多个 `runtimeId` 产物，以兼容仍在线的不同宿主版本。是否能够在 iOS 和 Android 之间复用同一 bytecode，应由构建结果和真机测试确认；第一版按 `runtimeId` 独立构建，内容相同再由存储层按 hash 去重。
@@ -430,7 +430,7 @@ MiniAppNavigator.of(context).pop();
 - 未绑定 App 的宿主入口必须显式提供 appId，不能省略后猜测目标。宿主绑定的安装签名见 [SDK 草案第 5 节](mini-app-sdk-contract-draft.md#5-宿主接入与-splashwidgetbuilder-草案)。
 - 空字符串 appId 是无效参数，不作为 null 的别名。显式目标（包括相同 appId）的运行选择与无清栈的页面行为已按 [SDK 契约 B1](mini-app-sdk-contract-draft.md#42-b1本期页面行为与显式-appid-的默认草案)确认；根页返回按 B2 执行。
 
-业务只提交导航请求，不检查 `.fmp` 是否缓存，不手动调用 prepare、展示启动页或取得 App 后再调用 Flutter Navigator。`MiniAppNavigator` 内部决定是否展示 `splashWidgetBuilder` 创建的启动 Widget，委托包管理与运行时完成准备，取得目标 App 后调用页面工厂并提交导航。这里的内部处理指对调用方封装整个流程，不要求把下载、校验和 DDM 加载的实现都搬进导航类。
+业务只提交导航请求，不检查 `.fma` 是否缓存，不手动调用 prepare、展示启动页或取得 App 后再调用 Flutter Navigator。`MiniAppNavigator` 内部决定是否展示 `splashWidgetBuilder` 创建的启动 Widget，委托包管理与运行时完成准备，取得目标 App 后调用页面工厂并提交导航。这里的内部处理指对调用方封装整个流程，不要求把下载、校验和 DDM 加载的实现都搬进导航类。
 
 “全局”指统一的访问入口和宿主路由管理，并不要求所有调用都依赖一个可变的 `currentApp`。框架在页面、共享组件的宿主包装器中注入导航绑定；`of(context)` 查找最近的框架绑定，由它确定调用来源 App、锁定版本以及展示位置。具体实现可以使用框架内部的 InheritedWidget，底层仍由宿主 Router 维护页面栈；组件的绑定不需要额外创建一个 Flutter Navigator 或 Page。
 
@@ -548,7 +548,7 @@ miniapp://com.example.weather/pages/detail?city=shanghai
 
 1. 接收导航请求并绑定发起位置。appId 为 null 时，使用 Navigator 绑定的存活 App 及锁定版本；非 null 时按显式目标 App 打开流程处理，是否恢复已有运行由实例策略决定。只有开始新运行时才由 Release Resolver 选择目标版本与 runtimeId 产物。
 2. 检查所需包和 App 的准备状态。已有存活且就绪的 App 时直接打开目标页；冷 App 由内部 splash 等待准备。仅磁盘缓存命中仍可能需要本地校验、加载和初始化，不能等同于 App 已就绪。
-3. 缺少缓存包时，由 Package Manager 下载整包，校验归档大小、hash、manifest 签名和逐文件 hash，再原子写入 `.fmp` 磁盘缓存。缓存命中时重新校验并跳过下载；当前不展开为磁盘资源目录，也不另建 installed index。
+3. 缺少缓存包时，由 Package Manager 下载整包，校验归档大小、hash、manifest 签名和逐文件 hash，再原子写入 `.fma` 磁盘缓存。缓存命中时重新校验并跳过下载；当前不展开为磁盘资源目录，也不另建 installed index。
 4. 如果当前进程还未加载对应产物，读取 main.bytecode、调用 DDM Runtime Adapter，取得并校验 `MiniAppFactory`；已加载则复用创建函数，不再次加载同一 bytecode。
 5. 只在需要新运行时调用 `createApp(scope)`，由 `MiniAppSession` 关联 App、锁定版本和资源作用域；恢复与内部导航不为每个页面新建 App。
 6. 内部调用 `app.pageFactory(path, args: ...)` 解析请求，通过框架包装器调用页面 builder 并挂载目标 Widget，保留 scope、导航绑定和资源引用管理。
@@ -558,7 +558,7 @@ miniapp://com.example.weather/pages/detail?city=shanghai
 
 ### 9.2 已缓存和已加载
 
-- **已安装但未加载**：跳过包下载与安装，仍要读取 bytecode、取得并校验创建函数，再按运行归属创建 App。`.fmp` 已下载不是业务对象已经存在的证明；这些差异由 Navigator 内部消化。
+- **已安装但未加载**：跳过包下载与安装，仍要读取 bytecode、取得并校验创建函数，再按运行归属创建 App。`.fma` 已下载不是业务对象已经存在的证明；这些差异由 Navigator 内部消化。
 - **当前进程已加载**：直接复用对应的 App 创建函数记录，为新 session 创建新的 `MiniApp`，绝不能再次加载同一 bytecode。恢复仍存活的 session 时复用原 App；App 就绪后内部直接取得目标页面并 push，无需强制展示启动 UI。
 - **相同包并发请求**：共享一个 single-flight Future，避免重复下载和加载同一创建入口。
 - **用户撤销打开请求**：无论是否展示启动 Widget，都取消本次导航等待并释放本次操作的资源引用；共享下载可根据策略继续成为预取任务，但完成后不再打开本次目标页。
@@ -580,7 +580,7 @@ miniapp://com.example.weather/pages/detail?city=shanghai
 
 builder 只负责构造启动 UI，可按宿主可用的目标信息定制外观；是否展示、准备任务、取消、重试与最终导航仍由框架管理，不能在 Widget 的 build 中启动下载或自行 push 目标页。完整参数、重试/取消有效期及 MiniAppHost 安装方式已列入 [SDK 草案第 5 节](mini-app-sdk-contract-draft.md#5-宿主接入与-splashwidgetbuilder-草案)，必须先确认，不能留到实现时临时改变业务 interface；不引入新的 Definition / Config 包装对象。
 
-该 builder 的实现必须在加载目标 `.fmp` 前已经可用，因此由宿主提供，不放在包内 `MiniApp` 对象上。`MiniApp` 的四方法协议保持不变。
+该 builder 的实现必须在加载目标 `.fma` 前已经可用，因此由宿主提供，不放在包内 `MiniApp` 对象上。`MiniApp` 的四方法协议保持不变。
 
 ### 9.5 准备阶段与页面结果的内部衔接
 
@@ -625,13 +625,13 @@ ActiveSessionTable      # 仍存活的 App、锁定版本、页面、组件引�
 3. 移除该 App 的页面与组件 builder、挂载记录，并释放 session 对 App 的引用；
 4. 关闭其 capability、网络、存储和事件订阅；
 5. 释放 Widget、运行上下文及该次运行持有的资源引用；只有没有其他消费者引用的解码缓存与原始 bytecode/asset buffers 才能回收；
-6. 磁盘仅保留经过校验的 `.fmp` 或已安装文件，供下次打开复用。
+6. 磁盘仅保留经过校验的 `.fma` 或已安装文件，供下次打开复用。
 
 隐藏页面或 App 切后台只改变可见状态，普通页面/组件过渡中的瞬间引用变化也不能直接判定 App 结束。“所有页面关闭”不是充分回收条件：组件或有效准备操作可能仍在使用资源。行业对齐方向为宿主可保留空闲 App 供热恢复，引用归零表示可回收而不是必须立即 close；隐藏但仍挂载的页面/组件继续持有资源。正常结束顺序集中见 SDK 草案第 3 节，具体保活预算由宿主内部管理。
 
 这属于**逻辑卸载**。当前 DDM 没有 library unload，因此不能承诺回收已经加入 VM 的代码、类型元数据或模块 static 字段。为支持同一进程再次打开，`LoadedModuleTable` 仍需保留最小的 App 创建函数与产物身份记录，不能长期保留已结束的 App、scope 或捕获它们的页面/组件 builder；真正的 VM 级卸载只能发生在宿主进程退出后。
 
-当前 `.fmp` 整包缓存到磁盘，运行准备时解出所需 bytecode 和资源 bytes；运行结束后释放框架持有的资源引用，已加载创建函数继续保留。磁盘展开安装和按需读取属于后续优化，不是本轮迁移要求；业务自行保存的 bytes 或 static 引用仍不能被强制清除。
+当前 `.fma` 整包缓存到磁盘，运行准备时解出所需 bytecode 和资源 bytes；运行结束后释放框架持有的资源引用，已加载创建函数继续保留。磁盘展开安装和按需读取属于后续优化，不是本轮迁移要求；业务自行保存的 bytes 或 static 引用仍不能被强制清除。
 
 ## 11. 版本更新与回退
 
@@ -719,7 +719,7 @@ miniapp/<appId>/<version>/<buildId>/...
 pageContext.scope.assets.bytes('images/logo.webp');
 ```
 
-当前构建工具把声明资源写入 `.fmp` 的 `assets/<逻辑名称>`，SDK 验证后通过只读 bytes 提供访问。整包保存在磁盘，运行期间关联资源 scope；scope 关闭后拒绝读取，框架释放其引用。共享组件使用提供方 App 的 scope，不根据使用方的 Flutter `BuildContext` 猜测包身份。
+当前构建工具把声明资源写入 `.fma` 的 `assets/<逻辑名称>`，SDK 验证后通过只读 bytes 提供访问。整包保存在磁盘，运行期间关联资源 scope；scope 关闭后拒绝读取，框架释放其引用。共享组件使用提供方 App 的 scope，不根据使用方的 Flutter `BuildContext` 猜测包身份。
 
 当前没有 `MiniAppImage.asset`、Flutter AssetBundle 集成、磁盘资源目录或字体加载 API。这些可作为后续适配方向，不是当前 SDK 的已实现接口或本轮迁移要求。
 
@@ -857,8 +857,8 @@ app.close
 不要先实现管理后台、增量包或复杂分包。第一个完整切片只做：
 
 1. Example A（`example_a`）小程序，包含 `/home` 和 `/detail` 两个动态 Flutter 页面。
-2. Builder 生成一个含 bytecode、manifest、签名和图片的 `.fmp`。
-3. 本地 HTTP server 同时提供 release metadata 和 `.fmp`。
+2. Builder 生成一个含 bytecode、manifest、签名和图片的 `.fma`。
+3. 本地 HTTP server 同时提供 release metadata 和 `.fma`。
 4. 宿主执行 `MiniAppNavigator.of(context).push('/home', appId: 'example_a')`，首次下载并展示页面。
 5. `/home → /detail → back` 由宿主 Router 管理。
 6. 杀进程、断网后再次打开，能够从已安装包加载。
@@ -900,7 +900,7 @@ app.close
 
 当前实现包括：
 
-- `mini_app_protocol`：canonical manifest、逐 payload SHA-256、开发签名、ZIP `.fmp` Builder 与带解压上限的 Verifier；
+- `mini_app_protocol`：canonical manifest、逐 payload SHA-256、开发签名、ZIP `.fma` Builder 与带解压上限的 Verifier；
 - `mini_app_sdk`：`MiniAppFactory` 创建入口、MiniApp 四方法、带 args 的页面和组件工厂、仅含 scope 的 Context、`MiniAppNavigator.of`、页面结果 Future 和启动 UI；运行管理、HTTP catalog/transport、原子缓存、single-flight、资源与生命周期实现均在 SDK 内部；
 - 版本锁定与晋升：已有 App 保持自己的运行版本；候选包通过校验、加载、App 初始化及首次可见帧后晋升，页面还需通过 `pageReady`；加载完成本身不是健康门槛；
 - Example A v1/v2：两个真实动态 Flutter 页面模块，各自使用唯一 library URI prefix，并把公共页面实现复用为源码依赖、分别编入各自 bytecode；
@@ -911,6 +911,6 @@ app.close
 
 以上描述当前 SDK、构建工具与独立服务端的职责。服务拆分沿用既有 HTTP 接口和发布行为，开发 active/rollback 仍是服务端发布的测试夹具，长期版本治理方向见第 11 节。`MiniAppModuleManifest` 继续表示代码模块产物，不因移除公共 Definition 而改名。
 
-真实 DDM Simulator 验收已经证明：新进程首次通过 HTTP 下载并实际挂载 v1 Widget；动态 `/home` 通过 `MiniAppNavigator` push `/detail`，动态详情页再 pop；同一进程随后加载 v2 时，旧 v1 session 仍能完成自己的真实详情页往返；回退后新 session 重新使用 v1；停止 server 并重启 App 后，可从磁盘缓存恢复 release 和 `.fmp`、挂载页面并再次完成路由往返。验收同时检查 Example A bytecode 和 `.fmp` 没有被打入 Runner.app。
+真实 DDM Simulator 验收已经证明：新进程首次通过 HTTP 下载并实际挂载 v1 Widget；动态 `/home` 通过 `MiniAppNavigator` push `/detail`，动态详情页再 pop；同一进程随后加载 v2 时，旧 v1 session 仍能完成自己的真实详情页往返；回退后新 session 重新使用 v1；停止 server 并重启 App 后，可从磁盘缓存恢复 release 和 `.fma`、挂载页面并再次完成路由往返。验收同时检查 Example A bytecode 和 `.fma` 没有被打入 Runner.app。
 
 当前页面和组件工厂均返回 Flutter Widget。`DevHmacManifestSigner` 同时实现彼此分离的构建端 `ManifestSigner` 与宿主端 `ManifestVerifier`，仅演示开发签名协议；生产宿主的非对称验签属于后续工作，不纳入此次服务拆分。

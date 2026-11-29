@@ -30,7 +30,7 @@ void main() {
                 'version': '1.0.0',
                 'buildId': 'build',
                 'runtimeId': 'incompatible-runtime',
-                'packageUrl': '/hello.fmp',
+                'packageUrl': '/hello.fma',
                 'packageSha256': fixture.release.packageSha256,
                 'packageSize': fixture.release.packageSize,
               },

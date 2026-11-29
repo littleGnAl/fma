@@ -2,7 +2,7 @@
 
 面向当前固定 Flutter DDM 工具链的构建打包 CLI。通过 `--host` 指定一个宿主工程，通过重复的 `--module` 指定本次编译的模块工程。配置来自各工程的 pubspec，不要求这些工程属于同一个 workspace。
 
-CLI 只提供 `build`；配置预览由 `build --dry-run` 承担。开发服务由独立的 [mini_app_server](../mini_app_server/README.md) 提供。
+CLI 只提供 `build`；配置预览由 `build --dry-run` 承担。开发服务由独立的 [mini_app_server](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_server/README.md) 提供。
 
 ## 已确认职责与实现状态
 
@@ -25,7 +25,7 @@ CLI 只提供 `build`；配置预览由 `build --dry-run` 承担。开发服务�
 3. `build` 自动为宿主和模块工程执行 `pub get`，分别使用 Dart 生成的实际依赖信息；同一 workspace 的成员仍可使用其根依赖文件。
 4. 使用宿主声明的入口和 dynamic interface，编译一次宿主 kernel。
 5. 按 package 名排序遍历本次传入的模块，逐一调用固定 `dart2bytecode`。
-6. 原始模块输出 bytecode；带 `mini_app` 的模块再生成签名 `.fmp`、资源和各版本的包清单。
+6. 原始模块输出 bytecode；带 `mini_app` 的模块再生成签名 `.fma`、资源和各版本的包清单。
 
 所有自定义构建配置统一使用 pubspec 的 `flutter_mini_app` 命名空间，不读取单独的 `mini_app.yaml`。增加模块时在命令中追加 `--module <工程目录>`，不需要修改工具或把模块加入宿主的 `dependencies`。模块自己的业务依赖由 Dart 解析；共享 SDK 和公共 API 必须与宿主兼容，加入新的宿主 API 时仍需主动修改 dynamic interface。
 
@@ -87,7 +87,7 @@ assets:
   message.txt: assets/message.txt
 ```
 
-左侧是包内资源的逻辑名称，右侧是相对模块工程的源文件路径。构建工具将资源写入 `.fmp` 的 `assets/<逻辑名称>`，记录大小和 SHA-256；SDK 随整包下载、缓存和校验，再通过 `scope.assets.bytes('message.txt')` 读取。
+左侧是包内资源的逻辑名称，右侧是相对模块工程的源文件路径。构建工具将资源写入 `.fma` 的 `assets/<逻辑名称>`，记录大小和 SHA-256；SDK 随整包下载、缓存和校验，再通过 `scope.assets.bytes('message.txt')` 读取。
 
 当前没有适配 Flutter 的 `Image.asset`、`rootBundle` 或 `AssetBundle` 查找机制；本轮不把这些能力写成已实现。
 
@@ -140,7 +140,7 @@ MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key \
 
 `--dry-run` 的 `dependencyCommands` 列出依赖准备命令；编译参数在实际 `pub get` 后根据生成的包配置确定，预览不猜测尚未解析的依赖路径。
 
-本仓库通过根 Dart workspace 组织 SDK、工具和 MiniApp 示例；加载器保留在 `pkgs/dynamic_modules`，Material 白名单由示例业务 UI 包 `examples/mini_app_material` 提供，导入 URI 为 `package:mini_app_material/mini_app_material.dart`。新增宿主维护自己的 UI 开放策略；框架的通用运行能力由 SDK 提供。这是依赖组织方式，不是构建工具的前提。独立目录中的宿主和模块也使用相同命令；无需手工维护 `package_config.json`。早期实验的 [历史 Release 包体测量](../../research/ddm-release-size-comparison.md)保留为研究资料，不代表当前 MiniApp 的量测。
+本仓库通过根 Dart workspace 组织 SDK、工具和 MiniApp 示例；加载器保留在 `pkgs/dynamic_modules`，Material 白名单由示例业务 UI 包 `examples/mini_app_material` 提供，导入 URI 为 `package:mini_app_material/mini_app_material.dart`。新增宿主维护自己的 UI 开放策略；框架的通用运行能力由 SDK 提供。这是依赖组织方式，不是构建工具的前提。独立目录中的宿主和模块也使用相同命令；无需手工维护 `package_config.json`。早期实验的 [历史 Release 包体测量](https://github.com/littleGnAl/fma/blob/main/research/ddm-release-size-comparison.md)保留为研究资料，不代表当前 MiniApp 的量测。
 
 ## 产物与失败保护
 
@@ -152,13 +152,13 @@ MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key \
   runtime_compatibility.txt   兼容性指纹输入
   runtime_id
   repository/                仅在有 mini_app 声明时生成
-    packages/<appId>-<version>-<sha256>.fmp
+    packages/<appId>-<version>-<sha256>.fma
     releases/<appId>.versions.json
 ```
 
-每个 `.fmp` 包含 manifest schema 2、单个 main bytecode 和声明的 assets，并在写入仓库前重新验签。文件名包含内容哈希，避免不同 App 名/版本组合碰撞或可变 URL 被 immutable 缓存。
+每个 `.fma` 包含 manifest schema 2、单个 main bytecode 和声明的 assets，并在写入仓库前重新验签。文件名包含内容哈希，避免不同 App 名/版本组合碰撞或可变 URL 被 immutable 缓存。
 
-构建清单 `build.json` / `--dry-run` 使用 schema 2，只记录模块、产物和兼容信息，不包含 `devRepository` 或发布状态。仓库版本清单使用 schema 1，记录 `appId` 及全部版本的包元数据，不包含 `initialActiveVersion`。`repository/` 是当前包与版本清单的产物目录，不包含构建工具选定的发布版本。旧 schema 1 的本工具输出目录仍可安全重建；`.fmp` schema 2 不变。
+构建清单 `build.json` / `--dry-run` 使用 schema 2，只记录模块、产物和兼容信息，不包含 `devRepository` 或发布状态。仓库版本清单使用 schema 1，记录 `appId` 及全部版本的包元数据，不包含 `initialActiveVersion`。`repository/` 是当前包与版本清单的产物目录，不包含构建工具选定的发布版本。旧 schema 1 的本工具输出目录仍可安全重建；`.fma` schema 2 不变。
 
 runtimeId 绑定固定 Flutter/Dart revision、实际 Engine、平台 dill、host dill、dynamic interface、编译快照、宿主依赖信息、模式和 host API 版本。工具链、宿主或公共接口变化后应同时重建宿主和所有对应包，不复用旧 runtimeId。
 
@@ -170,13 +170,13 @@ SDK 相关通用实现统一位于 `pkgs/`，服务端作为独立 package 位�
 
 公共协议由 `pkgs/mini_app_protocol/` 承载，CLI、SDK 和服务端按各自职责使用。`examples/` 仅保留示例应用、接入配置和调用服务的演示脚本，服务实现与服务测试随独立 package 放在 `pkgs/mini_app_server/`。
 
-共享约定包括 `.fmp` 与 manifest 格式、应用和构建标识、runtimeId、包哈希及大小。服务端与 SDK 之间还约定发布元数据和下载接口；这些接口不属于 CLI 的运行职责。未来 CLI 的上传接口按服务端协议接入，上传与发布继续分开。
+共享约定包括 `.fma` 与 manifest 格式、应用和构建标识、runtimeId、包哈希及大小。服务端与 SDK 之间还约定发布元数据和下载接口；这些接口不属于 CLI 的运行职责。未来 CLI 的上传接口按服务端协议接入，上传与发布继续分开。
 
 `build.json`、`host.dill` 和本地输出目录是构建工具的产物组织方式，不要求服务端读取宿主 pubspec、复现构建目录或调用编译器。当前开发服务直接读取 `repository/` 中的包和版本清单，仅是示例的本地产物导入方式。
 
-`mini_app_protocol` 提供 `.fmp` 格式、校验、签名、host API 版本，以及包元数据、版本清单和发布元数据的共享定义。CLI、服务端和 SDK 使用这些定义，HTTP 传输与发布状态分别由各自实现负责。
+`mini_app_protocol` 提供 `.fma` 格式、校验、签名、host API 版本，以及包元数据、版本清单和发布元数据的共享定义。CLI、服务端和 SDK 使用这些定义，HTTP 传输与发布状态分别由各自实现负责。
 
-服务入口、实现与测试均位于 [mini_app_server](../mini_app_server/README.md)，示例脚本负责启动与调用。HTTP 接口和内存发布状态沿用现有 MVP 行为；宿主操作见 [示例服务](../../examples/mini_app_host/README.md#独立运行构建与服务)。
+服务入口、实现与测试均位于 [mini_app_server](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_server/README.md)，示例脚本负责启动与调用。HTTP 接口和内存发布状态沿用现有 MVP 行为；宿主操作见 [示例服务](https://github.com/littleGnAl/fma/blob/main/examples/mini_app_host/README.md#分步构建与启动服务)。
 
 ### 职责范围
 

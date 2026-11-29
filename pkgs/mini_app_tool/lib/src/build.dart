@@ -8,6 +8,17 @@ import 'package:path/path.dart' as p;
 
 import 'project.dart';
 
+/// Runs a subprocess to check the toolchain, resolve dependencies, or compile.
+///
+/// [executable] is a program path or command name. [arguments] contains individual
+/// arguments rather than a shell command string. The future completes with a
+/// [ProcessResult] containing the exit code and decoded output when the process
+/// exits. A nonzero exit code fails the build; failure to start the process can
+/// complete the future with an error.
+///
+/// The runner controls the environment and working directory. It must produce
+/// the files requested by each successful command before completing, because
+/// later build steps read them.
 typedef CommandRunner = Future<ProcessResult> Function(
   String executable,
   List<String> arguments,
@@ -136,7 +147,7 @@ final class BuildPlan {
     if (modules.any((module) => module.miniApp != null) &&
         (signingKey == null || signingKey.isEmpty)) {
       throw const FormatException(
-        'Set MINI_APP_DEV_SIGNING_KEY to sign development .fmp packages.',
+        'Set MINI_APP_DEV_SIGNING_KEY to sign development .fma packages.',
       );
     }
     final inputHashes = await toolchain.verify(run);
@@ -304,7 +315,7 @@ final class BuildPlan {
         verifier: signer,
         expectedRuntimeId: runtimeId,
       ).verify(bytes, expectedPackageSha256: hash);
-      final name = '${app.appId}-$version-$hash.fmp';
+      final name = '${app.appId}-$version-$hash.fma';
       File(p.join(repository.path, 'packages', name)).writeAsBytesSync(bytes);
       (releases[app.appId] ??= {})[version] = MiniAppPackageMetadata(
         version: version,

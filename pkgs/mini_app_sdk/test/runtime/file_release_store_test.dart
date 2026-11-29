@@ -12,7 +12,7 @@ void main() {
       version: '2.0.0',
       buildId: 'mvp.2',
       runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-      packageUri: Uri.parse('http://127.0.0.1:8088/hello-2.0.0.fmp'),
+      packageUri: Uri.parse('http://127.0.0.1:8088/hello-2.0.0.fma'),
       packageSha256: 'sha-2',
       packageSize: 84,
     );
@@ -54,7 +54,7 @@ MiniAppRelease _release(String version, String buildId) => MiniAppRelease(
   version: version,
   buildId: buildId,
   runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-  packageUri: Uri.parse('http://127.0.0.1:8088/hello-$version.fmp'),
+  packageUri: Uri.parse('http://127.0.0.1:8088/hello-$version.fma'),
   packageSha256: 'sha-$version',
   packageSize: 84,
 );

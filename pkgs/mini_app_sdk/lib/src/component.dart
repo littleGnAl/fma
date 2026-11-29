@@ -1,12 +1,29 @@
 part of 'sdk.dart';
 
+/// Builds inline UI for a component preparation error.
+///
+/// [retry] retries this mount when the failure is recoverable; otherwise it is
+/// null. A callback from an obsolete mount has no effect. Errors while building
+/// the prepared Widget use Flutter's normal error handling.
 typedef MiniAppComponentErrorBuilder = Widget Function(
   BuildContext context,
   MiniAppException error,
   VoidCallback? retry,
 );
 
+/// Embeds an App's shared component beneath [MiniAppHost].
+///
+/// Shows loading and error UI in place. The component uses its provider's
+/// resources and navigation. Components from the same App share a provider
+/// session within a consumer scope. Each mount has its own Widget state, and
+/// the provider version stays pinned until the consumer ends.
+///
+/// A same-App component reuses the calling session. Cross-App dependency cycles
+/// fail preparation. Mounts affect App visibility and receive no page events.
+/// Removing a component releases its provider reference; pages it has opened
+/// remain usable.
 class MiniAppComponent extends StatefulWidget {
+  /// Embeds [route] from [appId], passing application-defined [args].
   const MiniAppComponent({
     super.key,
     required this.appId,
@@ -16,10 +33,26 @@ class MiniAppComponent extends StatefulWidget {
     this.errorBuilder,
   });
 
+  /// Non-empty ID of the App that provides the component.
   final String appId;
+
+  /// Absolute component path, using the same rules as page routes.
+  ///
+  /// Changing this or [appId] releases the previous provider reference and
+  /// prepares the new export.
   final String route;
+
+  /// Arguments validated by [MiniApp.componentFactory].
+  ///
+  /// When `!=` detects a change, the SDK gets a new builder from the same
+  /// session. Flutter's Widget type and key rules determine whether state is
+  /// reused.
   final Object? args;
+
+  /// Loading Widget shown during preparation. Defaults to an empty Widget.
   final WidgetBuilder? loadingBuilder;
+
+  /// Preparation-error UI. Defaults to text containing the error code.
   final MiniAppComponentErrorBuilder? errorBuilder;
 
   @override

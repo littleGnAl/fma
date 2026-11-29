@@ -9,7 +9,15 @@ import 'errors.dart';
 import 'package_manager.dart';
 import 'release.dart';
 
+/// Resolves published releases from `releases/<appId>.json` over HTTP(S).
+///
+/// Each request creates an HTTP client and closes it when finished. Wrap this
+/// catalog in a caching catalog to fall back to a locally healthy release.
 final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
+  /// Uses [baseUri] as the directory containing `releases/`.
+  ///
+  /// Include a trailing slash when [baseUri] contains a directory path. [timeout]
+  /// applies separately to each request phase and between response chunks.
   HttpMiniAppReleaseCatalog(
     this.baseUri, {
     this.timeout = const Duration(seconds: 10),
@@ -17,12 +25,25 @@ final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
 
   static const _maximumMetadataBytes = 1024 * 1024;
 
+  /// The base URI for release metadata URLs.
   final Uri baseUri;
+
+  /// Timeout per request phase and between response chunks.
   final Duration timeout;
 
+  /// Does nothing. This catalog stores no health records and leaves the server's
+  /// published release unchanged.
   @override
   Future<void> promote(MiniAppRelease release) async {}
 
+  /// Fetches the published release and checks its App and runtime identifiers.
+  ///
+  /// Metadata is limited to 1 MiB. Relative package URLs resolve against the
+  /// metadata document URL. Throws [MiniAppException] with
+  /// [MiniAppErrorCode.releaseNotFound] for HTTP 404, or
+  /// [MiniAppErrorCode.incompatibleRuntime] for a different runtime. Invalid
+  /// metadata throws [FormatException]. Other HTTP, I/O, and timeout failures
+  /// propagate. Package download and verification happen separately.
   @override
   Future<MiniAppRelease> resolve(String appId, String runtimeId) async {
     final metadataUri = baseUri.resolve(
@@ -75,15 +96,29 @@ final class HttpMiniAppReleaseCatalog implements MiniAppReleaseCatalog {
   }
 }
 
+/// Downloads complete HTTP(S) package archives with a response-size limit.
+///
+/// Each download creates an HTTP client and closes it when finished.
 final class HttpMiniAppArtifactTransport implements MiniAppArtifactTransport {
+  /// Limits downloads to [maximumPackageBytes] with the given [timeout].
+  ///
+  /// Defaults to 64 MiB and 30 seconds per request phase or stream inactivity.
   HttpMiniAppArtifactTransport({
     this.maximumPackageBytes = 64 * 1024 * 1024,
     this.timeout = const Duration(seconds: 30),
   });
 
+  /// Maximum response size in bytes, including streamed responses.
   final int maximumPackageBytes;
+
+  /// Timeout per request phase and between response chunks.
   final Duration timeout;
 
+  /// Returns unverified package bytes from an HTTP 200 response at [uri].
+  ///
+  /// Throws [ArgumentError] for schemes other than HTTP(S), and [HttpException]
+  /// for non-200 responses or responses exceeding [maximumPackageBytes]. Other
+  /// I/O and timeout errors propagate.
   @override
   Future<Uint8List> download(Uri uri) => _httpGet(
     uri,

@@ -72,11 +72,11 @@ void main() {
 
   for (final packageUrl in [
     '',
-    '../outside.fmp',
+    '../outside.fma',
     '../packages/',
     '../packages/%2e%2e',
-    '../packages/a%2Fb.fmp',
-    'https://example.invalid/package.fmp',
+    '../packages/a%2Fb.fma',
+    'https://example.invalid/package.fma',
   ]) {
     test('unsafe catalog package URL is rejected: $packageUrl', () async {
       _writeRepository(repository);
@@ -186,7 +186,7 @@ void main() {
       final package = await _request(
         client,
         server.baseUri,
-        'packages/forecast-2.0.0.fmp',
+        'packages/forecast-2.0.0.fma',
       );
       expect(package.status, 200);
       expect(package.body, 'package 2.0.0');
@@ -247,21 +247,21 @@ void main() {
 
   test('only listed files within the repository can be downloaded', () async {
     _writeRepository(repository);
-    File.fromUri(repository.uri.resolve('packages/unlisted.fmp'))
+    File.fromUri(repository.uri.resolve('packages/unlisted.fma'))
         .writeAsStringSync('not published');
     final outside = Directory.systemTemp.createTempSync('mini-app-outside-');
     addTearDown(() => outside.deleteSync(recursive: true));
-    final externalFile = File.fromUri(outside.uri.resolve('private.fmp'))
+    final externalFile = File.fromUri(outside.uri.resolve('private.fma'))
       ..writeAsStringSync('outside repository');
     final linkedPackage = File.fromUri(
-      repository.uri.resolve('packages/forecast-1.0.0.fmp'),
+      repository.uri.resolve('packages/forecast-1.0.0.fma'),
     );
     linkedPackage.deleteSync();
     Link(linkedPackage.path).createSync(externalFile.path);
     final server = await _startServer(repository);
     addTearDown(() => _stopServer(server.process));
 
-    for (final name in ['unlisted.fmp', 'forecast-1.0.0.fmp']) {
+    for (final name in ['unlisted.fma', 'forecast-1.0.0.fma']) {
       expect(
         (await _request(client, server.baseUri, 'packages/$name')).status,
         404,
@@ -318,7 +318,7 @@ void _writeRepository(
   Directory.fromUri(directory.uri.resolve('packages/'))
       .createSync(recursive: true);
   for (final version in ['1.0.0', '2.0.0']) {
-    File.fromUri(directory.uri.resolve('packages/$appId-$version.fmp'))
+    File.fromUri(directory.uri.resolve('packages/$appId-$version.fma'))
         .writeAsStringSync('package $version');
   }
   File.fromUri(directory.uri.resolve('releases/$appId.versions.json'))
@@ -334,7 +334,7 @@ void _writeRepository(
                 'version': version,
                 'buildId': 'test.$version',
                 'runtimeId': 'test-runtime',
-                'packageUrl': '../packages/$appId-$version.fmp',
+                'packageUrl': '../packages/$appId-$version.fma',
                 'packageSha256': 'test-hash',
                 'packageSize': 'package $version'.length,
               },

@@ -1,4 +1,9 @@
+/// Identity, compatibility requirements, and payload declarations of an `.fma`.
+///
+/// The package builder and verifier validate the supported schema, paths, and
+/// payload metadata. This model does not define application routes.
 final class MiniAppManifest {
+  /// Creates manifest data without validating it or copying its payload maps.
   const MiniAppManifest({
     required this.schemaVersion,
     required this.appId,
@@ -10,6 +15,11 @@ final class MiniAppManifest {
     required this.assets,
   });
 
+  /// Parses a manifest and creates unmodifiable payload maps.
+  ///
+  /// Throws [FormatException] for missing fields, incorrect types, or empty
+  /// required strings. The builder or verifier checks schema, compatibility,
+  /// paths, hashes, and sizes.
   factory MiniAppManifest.fromJson(Map<String, Object?> json) {
     final modules = _mapOfObjects(
       json,
@@ -31,15 +41,34 @@ final class MiniAppManifest {
     );
   }
 
+  /// Manifest format version; the current package format requires `2`.
   final int schemaVersion;
+
+  /// Stable application identity shared by its published versions.
   final String appId;
+
+  /// Application version represented by this package.
   final String version;
+
+  /// Build identifier within the application version.
   final String buildId;
+
+  /// Compatibility identifier that must match the loading host runtime.
   final String runtimeId;
+
+  /// Host API protocol version required by this package.
   final int hostApiVersion;
+
+  /// Module declarations keyed by logical module name, such as `main`.
   final Map<String, MiniAppModuleManifest> modules;
+
+  /// Resource declarations keyed by relative path without the `assets/` prefix.
   final Map<String, MiniAppAssetManifest> assets;
 
+  /// Returns a manifest with [modules] and [assets] as its payload declarations.
+  ///
+  /// Keeps the identity and compatibility fields. The maps are used without
+  /// validation or copying, and the original manifest is unchanged.
   MiniAppManifest withPayloadMetadata({
     required Map<String, MiniAppModuleManifest> modules,
     required Map<String, MiniAppAssetManifest> assets,
@@ -56,6 +85,9 @@ final class MiniAppManifest {
     );
   }
 
+  /// Returns the manifest and payload declarations as JSON-compatible fields.
+  ///
+  /// Serialization does not validate or canonicalize the manifest.
   Map<String, Object?> toJson() => <String, Object?>{
     'schemaVersion': schemaVersion,
     'appId': appId,
@@ -72,7 +104,11 @@ final class MiniAppManifest {
   };
 }
 
+/// Location, integrity metadata, and compiler namespace for a code module.
 final class MiniAppModuleManifest {
+  /// Creates module metadata without validation.
+  ///
+  /// The package builder replaces [sha256] and [size] using the supplied bytes.
   const MiniAppModuleManifest({
     required this.file,
     required this.sha256,
@@ -80,6 +116,11 @@ final class MiniAppModuleManifest {
     required this.libraryPrefix,
   });
 
+  /// Parses module metadata.
+  ///
+  /// Throws [FormatException] for missing fields, incorrect types, or empty
+  /// required strings. The builder or verifier checks archive paths, hash
+  /// syntax, and non-negative sizes.
   factory MiniAppModuleManifest.fromJson(Map<String, Object?> json) {
     return MiniAppModuleManifest(
       file: _requiredString(json, 'file'),
@@ -89,11 +130,19 @@ final class MiniAppModuleManifest {
     );
   }
 
+  /// Relative archive path of the bytecode file under `modules/`.
   final String file;
+
+  /// Lowercase hexadecimal SHA-256 digest of the uncompressed payload.
   final String sha256;
+
+  /// Length of the uncompressed payload in bytes.
   final int size;
+
+  /// Compiler namespace prefix assigned to the module's libraries.
   final String libraryPrefix;
 
+  /// Returns the module declaration as JSON-compatible fields.
   Map<String, Object?> toJson() => <String, Object?>{
     'file': file,
     'sha256': sha256,
@@ -102,9 +151,17 @@ final class MiniAppModuleManifest {
   };
 }
 
+/// Integrity metadata for a resource declared in [MiniAppManifest.assets].
 final class MiniAppAssetManifest {
+  /// Creates resource metadata without validation.
+  ///
+  /// The package builder replaces [sha256] and [size] using the supplied bytes.
   const MiniAppAssetManifest({required this.sha256, required this.size});
 
+  /// Parses resource metadata.
+  ///
+  /// Throws [FormatException] for missing fields, incorrect types, or an empty
+  /// hash. The builder or verifier checks hash syntax and non-negative size.
   factory MiniAppAssetManifest.fromJson(Map<String, Object?> json) {
     return MiniAppAssetManifest(
       sha256: _requiredString(json, 'sha256'),
@@ -112,9 +169,13 @@ final class MiniAppAssetManifest {
     );
   }
 
+  /// Lowercase hexadecimal SHA-256 digest of the uncompressed payload.
   final String sha256;
+
+  /// Length of the uncompressed payload in bytes.
   final int size;
 
+  /// Returns the resource declaration as JSON-compatible fields.
   Map<String, Object?> toJson() => <String, Object?>{
     'sha256': sha256,
     'size': size,

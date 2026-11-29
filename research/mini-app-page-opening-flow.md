@@ -142,7 +142,7 @@ flowchart TD
 以下保留当时结合仓库实现提出的讨论点。`ddm_demo/` 是历史目录，源码路径和类型名以代码文本保留，不作为现行实现入口或本轮待确认清单：
 
 - **宿主打开与内部导航**：当时的 `MiniAppManager.open`（历史路径：`ddm_demo/packages/mini_app_runtime/lib/src/mini_app_manager.dart`）每次选择 release 并创建 session，而 `_FlutterMiniAppNavigator.push`（历史路径：`ddm_demo/app/lib/mini_app_mvp_app.dart`）已复用绑定 session 构建目标页面。当时需要补清楚的是外部打开时如何查找已有实例，以及恢复页面、向实例投递新 path、创建新实例之间的规则。
-- **App 创建函数与 UI 工厂**：按 2026-09-08 的简化目标协议，先由 `appId` 找到 `.fmp`，加载主模块获得 `MiniAppFactory` 函数；宿主创建 `MiniApp`，再调用带 args 的 `pageFactory` 或 `componentFactory`。不再保留公共 Definition / Config。创建函数可复用，App 绑定一次运行；共享组件不新增页面，组件-only 运行也可创建提供方 App。当前建议仍显式指定页面 path，不要求先构建首页。分包定位另定，一个分包不意味着另一个 App；组件的提供方 App 是否跨使用方共享仍待确认。
+- **App 创建函数与 UI 工厂**：按 2026-09-08 的简化目标协议，先由 `appId` 找到 `.fma`，加载主模块获得 `MiniAppFactory` 函数；宿主创建 `MiniApp`，再调用带 args 的 `pageFactory` 或 `componentFactory`。不再保留公共 Definition / Config。创建函数可复用，App 绑定一次运行；共享组件不新增页面，组件-only 运行也可创建提供方 App。当前建议仍显式指定页面 path，不要求先构建首页。分包定位另定，一个分包不意味着另一个 App；组件的提供方 App 是否跨使用方共享仍待确认。
 - **隐藏与销毁**：应分别定义 `hide`、真正结束实例，以及 `reLaunch` 替换页面的过程。页面栈替换期间暂时为空，不能误触发销毁；增加共享组件后，页面全部关闭也不足以判断资源不再使用，还要纳入共享组件和正在准备 UI 的操作引用。若要后台保活，资源引用也随存活实例保留。
 - **版本与页面生命周期**：`sessionRelease` 应绑定应用实例，普通导航和 `reLaunch` 不换版；`applyUpdate` 明确结束原实例并创建新实例。此处“重启小程序实例”也应与“重启 Flutter 宿主进程”分开描述。
 - **打开完成的定义**：运行时应分别观察请求接受、包就绪、代码就绪、页面创建和首帧；首帧只证明最低展示门槛，不能证明全部业务健康。

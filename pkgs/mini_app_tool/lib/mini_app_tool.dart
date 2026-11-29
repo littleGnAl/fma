@@ -9,7 +9,29 @@ import 'src/project.dart';
 
 export 'src/build.dart' show CommandRunner;
 
-/// Command interface shared by the executable and embedding/test callers.
+/// Builds MiniApps, or prints usage or a dry-run plan.
+///
+/// [arguments] excludes the executable name. `build` requires `--host` and at
+/// least one `--module`; `--help` or no command prints usage. `build --dry-run`
+/// reads configuration and prints a JSON plan without resolving dependencies,
+/// compiling, or writing output files.
+///
+/// [output] defaults to [stdout] and receives usage, build progress, or the plan.
+/// [errors] defaults to [stderr] and receives caught failures. Neither sink is
+/// flushed or closed.
+///
+/// [environment] defaults to [Platform.environment] and supplies `FLUTTER_ROOT`
+/// and `MINI_APP_DEV_SIGNING_KEY`. `--flutter-root` overrides `FLUTTER_ROOT`.
+/// The default runner overlays these values on the parent environment and sets
+/// `FLUTTER_ROOT` to the resolved toolchain path.
+///
+/// [runCommand] replaces subprocess execution for toolchain checks, `pub get`,
+/// and compilation. A custom runner controls its subprocess environment and must
+/// produce the files needed by later build steps.
+///
+/// Returns `0` on success, or `1` after reporting a caught failure to [errors].
+/// The caller can use the result as an exit code; this function does not exit
+/// the process.
 Future<int> runMiniAppTool(
   List<String> arguments, {
   StringSink? output,

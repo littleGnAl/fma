@@ -1,6 +1,15 @@
 part of 'sdk.dart';
 
+/// Selects releases, prepares packages, and manages App sessions.
+///
+/// Each session keeps its version until it ends. Navigation sessions belong to
+/// a Host; cross-App component sessions belong to their consumer. Ending a
+/// session releases its resource references. Loaded code stays in the Dart VM.
 final class MiniAppManager {
+  /// Creates a manager with the supplied adapters.
+  ///
+  /// Configure [packageManager] to verify [runtimeId] and the host's trust
+  /// policy. Use [MiniAppManager.http] for HTTP downloads and a file cache.
   MiniAppManager({
     required this.runtimeId,
     required this.catalog,
@@ -9,6 +18,16 @@ final class MiniAppManager {
     this.idleTimeout = const Duration(minutes: 5),
   });
 
+  /// Creates a manager using HTTP and a local file cache.
+  ///
+  /// [baseUri] is the release service's base URL. [runtimeId] must match the
+  /// compatibility fingerprint used when building the host and packages.
+  /// [verifier] checks manifest signatures against the host's trust policy.
+  ///
+  /// Stores packages and healthy-release records in [cacheDirectory]. A new
+  /// session can fall back to a recorded healthy release when the service is
+  /// unavailable or a candidate fails preparation. The cache is available only
+  /// while its files are retained.
   factory MiniAppManager.http({
     required Uri baseUri,
     required String runtimeId,
@@ -37,10 +56,21 @@ final class MiniAppManager {
     idleTimeout: idleTimeout,
   );
 
+  /// Host compatibility fingerprint that every selected release must match.
   final String runtimeId;
+
+  /// Selects candidate releases and records those that start successfully.
   final MiniAppReleaseCatalog catalog;
+
+  /// Downloads, verifies, and caches packages before code loading.
   final MiniAppPackageManager packageManager;
+
+  /// Loads verified bytecode and returns the DDM entry point's result.
   final MiniAppDdmRuntime ddmRuntime;
+
+  /// How long to keep a session after its last reference is released.
+  ///
+  /// Defaults to five minutes. Using the session again cancels idle cleanup.
   final Duration idleTimeout;
   final _sessions = <(Object, String), _Session>{};
   final _starting = <(Object, String), Preparation<_Session>>{};
@@ -55,6 +85,12 @@ final class MiniAppManager {
   static final _loaderFactories =
       Expando<Map<String, Future<MiniAppFactory>>>();
 
+  /// Resolves, verifies, and caches a package for [appId].
+  ///
+  /// [appId] must be non-empty. Concurrent calls share package preparation for
+  /// the same release. This does not load code, create an App, or mark a release
+  /// healthy. Failures complete with [MiniAppException], including `scopeClosed`
+  /// after shutdown.
   Future<void> prefetch(String appId) async {
     _checkOpen();
     final preparation = _prefetch(appId);
@@ -263,6 +299,12 @@ final class MiniAppManager {
     return session;
   }
 
+  /// Stops accepting work and waits for preparation and session cleanup.
+  ///
+  /// Unmount all Hosts using this manager before awaiting this Future. Cleanup
+  /// waits for active page and component references to be released. Repeated
+  /// calls return the same Future. Closing retains disk caches and loaded code.
+  /// The manager cannot be reopened.
   Future<void> close() => _closing ??= _close();
 
   Future<void> _close() async {

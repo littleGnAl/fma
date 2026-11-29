@@ -16,7 +16,7 @@
 
 ```text
 release 元数据
-  → 下载完整 .fmp
+  → 下载完整 .fma
   → hash / manifest 签名 / payload 校验
   → 原子缓存
   → DDM 加载
@@ -46,8 +46,8 @@ release 元数据
 
 | 维度 | 历史 MVP（调研时） | 主流小程序共同做法 | 当时状态 | 当时判断 |
 | --- | --- | --- | --- | --- |
-| 构建产物与兼容性 | ZIP `.fmp`，内含一个 `main.bytecode`、manifest、签名和 assets；包精确绑定 `runtimeId` | 配置、逻辑、视图和资源经平台工具构建为主包/分包；基础库版本和业务包分别演进 | 部分已有、模型不同 | **尽早定架构**：多 runtime 产物选择和 SDK 兼容策略；产物形式本身可有意不同 |
-| 分包与下载 | 整个 `.fmp` 一次下载到内存；运行时强制只有一个 `main` 模块 | 主包、普通/独立分包、预下载、缓存复用；部分平台还有异步组件/代码和增量更新 | 缺失 | **可后补**：先测真实包体；但多包 release snapshot 的协议需要尽早定 |
+| 构建产物与兼容性 | ZIP `.fma`，内含一个 `main.bytecode`、manifest、签名和 assets；包精确绑定 `runtimeId` | 配置、逻辑、视图和资源经平台工具构建为主包/分包；基础库版本和业务包分别演进 | 部分已有、模型不同 | **尽早定架构**：多 runtime 产物选择和 SDK 兼容策略；产物形式本身可有意不同 |
+| 分包与下载 | 整个 `.fma` 一次下载到内存；运行时强制只有一个 `main` 模块 | 主包、普通/独立分包、预下载、缓存复用；部分平台还有异步组件/代码和增量更新 | 缺失 | **可后补**：先测真实包体；但多包 release snapshot 的协议需要尽早定 |
 | 更新、缓存、回退 | 有原子落盘、离线回退、候选晋升、session 版本锁定；手动切版仅是 demo 夹具 | 冷启动同步/异步检查、后台下载、UpdateManager、灰度、最低版本、历史回滚、缓存淘汰 | 部分已有 | 生产由底层 `latest → pending → current` 更新状态机和 session 版本快照自动控制，不向用户暴露 active/inactive |
 | 执行与渲染 | DDM Dart 代码在宿主 root/UI isolate 中直接生成 Widget | 通常为逻辑层 JS 与视图层 WebView/原生渲染器分离，经宿主 bridge 通信 | 有意不同 | **尽早确认信任模型**，不需要照搬双线程渲染 |
 | 生命周期与页面栈 | Flutter Widget 生命周期；SDK 只有 `push/pop`；没有小程序 App/Page 生命周期或跨 App 组件出口 | 宿主定义 App/Page/Component 生命周期并维护受控页面栈 | 基本缺失 | 目标由 `MiniApp` 四方法提供页面、共享组件和生命周期；宿主管理页面与组件引用，需**尽早定架构** |
@@ -200,7 +200,7 @@ Capability Broker、作用域化 context、权限声明和 API 版本协商必�
 - 按 appId/userId 隔离的可变 KV/文件存储、配额、迁移和清理；
 - “清代码缓存”和“清用户数据”两套独立语义。
 
-应**尽早**定义资源 URI、app/user namespace、配额和版本边界；具体图片组件、字体和资源分包可以后补。不要把用户可变数据写进 `.fmp` cache，也不要长期把所有 assets 作为 byte array 固定在 loaded definition 中。
+应**尽早**定义资源 URI、app/user namespace、配额和版本边界；具体图片组件、字体和资源分包可以后补。不要把用户可变数据写进 `.fma` cache，也不要长期把所有 assets 作为 byte array 固定在 loaded definition 中。
 
 `MiniApp.close()` 可以成为业务清理的明确 seam：宿主确认 session 的页面、共享组件和准备操作均已释放后，发送相应生命周期、至多调用一次 App 的 `close()`，并丢弃 App、Widget、运行上下文、capability 和该运行拥有的资源引用。没有其他消费者的资源缓存才具备回收条件，磁盘仍可保留已验证包。隐藏或 `reLaunch` 替换页面期间短暂的空栈不结束 App；没有自己的页面但组件仍嵌在其他 App 中时，同样不能释放其所需 scope/bytes。用户关闭界面后是否后台保活仍需单独定义。
 
@@ -219,7 +219,7 @@ Capability Broker、作用域化 context、权限声明和 API 版本协商必�
 
 ## 9. 开发工具与发布治理
 
-当前仓库已有可重复构建、静态分析、protocol/runtime 单测、真实 DDM Simulator smoke、线上/离线、v1/v2/回退验收，而且会检查 bytecode 和 `.fmp` 没有误打入 Runner.app。这是很好的工程基础。
+当前仓库已有可重复构建、静态分析、protocol/runtime 单测、真实 DDM Simulator smoke、线上/离线、v1/v2/回退验收，而且会检查 bytecode 和 `.fma` 没有误打入 Runner.app。这是很好的工程基础。
 
 与主流平台相比，仍缺少 IDE 预览、调试器、页面/网络/存储 inspector、包依赖和体积分析、source map/符号上传、API compatibility lint、体验版、上传凭证、审核、灰度、RBAC、隐私声明和发布审计。微信公开提供“预览 → 上传 → 审核 → 发布”和 `miniprogram-ci`；支付宝也把每次 DSL 版本作为代码包上传发布。[微信发布流程](https://developers.weixin.qq.com/miniprogram/dev/framework/quickstart/release.html)、[微信 miniprogram-ci](https://developers.weixin.qq.com/miniprogram/dev/devtools/ci.html)、[支付宝创建版本](https://miniprogram.alipay.com/docs/miniprogram/mp_lifecycle/upload)
 
@@ -275,7 +275,7 @@ session.close
 ### 不建议为了对齐主流而复制
 
 1. 不必把 Flutter Widget 再拆成 JS 逻辑层 + WebView 视图层，除非信任模型要求强隔离。
-2. 不必复刻任何厂商私有包格式；`.fmp` 只要是版本化、可验证和可演进的公开协议即可。
+2. 不必复刻任何厂商私有包格式；`.fma` 只要是版本化、可验证和可演进的公开协议即可。
 3. 不必一开始实现所有 JSAPI 和开发者平台；先稳定能力 broker 和 SDK seam，再按第一方业务需求增加。
 
 ## 资料边界

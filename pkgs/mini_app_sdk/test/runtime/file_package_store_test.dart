@@ -22,5 +22,8 @@ void main() {
       await FileMiniAppPackageStore(root).read(cacheKey),
       replacementBytes,
     );
+    expect(await root.list().map((entity) => entity.path).toList(), [
+      endsWith('.fma'),
+    ]);
   });
 }

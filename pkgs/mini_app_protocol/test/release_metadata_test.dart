@@ -8,7 +8,7 @@ void main() {
     version: '1.2.3',
     buildId: 'release.1',
     runtimeId: 'test-runtime',
-    packageUrl: '../packages/shop-1.2.3.fmp',
+    packageUrl: '../packages/shop-1.2.3.fma',
     packageSha256: 'test-hash',
     packageSize: 42,
   );

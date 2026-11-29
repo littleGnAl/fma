@@ -22,14 +22,14 @@ void main() {
                 version: '1.0.0',
                 buildId: 'mvp.1',
                 runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-                packageUrl: '../packages/hello-1.0.0.fmp',
+                packageUrl: '../packages/hello-1.0.0.fma',
                 packageSha256: 'known-package-sha256',
                 packageSize: packageBytes.length,
               ),
             ).toJson(),
           ),
         );
-      } else if (request.uri.path == '/packages/hello-1.0.0.fmp') {
+      } else if (request.uri.path == '/packages/hello-1.0.0.fma') {
         request.response.add(packageBytes);
       } else {
         request.response.statusCode = HttpStatus.notFound;
@@ -45,7 +45,7 @@ void main() {
     );
 
     expect(release.version, '1.0.0');
-    expect(release.packageUri, baseUri.resolve('packages/hello-1.0.0.fmp'));
+    expect(release.packageUri, baseUri.resolve('packages/hello-1.0.0.fma'));
     expect(downloaded, packageBytes);
   });
 
@@ -65,7 +65,7 @@ void main() {
                 version: '1.0.0',
                 buildId: 'build',
                 runtimeId: 'runtime',
-                packageUrl: '../packages/hello.fmp',
+                packageUrl: '../packages/hello.fma',
                 packageSha256: 'hash',
                 packageSize: size,
               ),

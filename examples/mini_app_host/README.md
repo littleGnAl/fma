@@ -1,6 +1,6 @@
 # MiniApp Example
 
-一个接入真实 Flutter DDM SDK 的功能示例。启动后自动准备 Example A（`example_a`）并进入首页，页面内容来自服务端下载的 `.fmp`。首页直接展示详情返回、跨 App 选择颜色和 Example B（`example_b`）提供的共享计数组件。宿主不静态依赖业务 App，也不内置它们的 bytecode 或 `.fmp`。
+一个接入真实 Flutter DDM SDK 的功能示例。启动后自动准备 Example A（`example_a`）并进入首页，页面内容来自服务端下载的 `.fma`。首页直接展示详情返回、跨 App 选择颜色和 Example B（`example_b`）提供的共享计数组件。宿主不静态依赖业务 App，也不内置它们的 bytecode 或 `.fma`。
 
 ## 启动
 
@@ -109,4 +109,4 @@ SIMULATOR_ID=<simulator-udid> \
 
 自动验收通过 `MINI_APP_AUTORUN_SMOKE` 开启操作驱动，脚本在每次启动前将阶段期望值写入模拟器 App 数据目录的 `tmp/mini_app_smoke.json`；它调用真实 SDK 和页面，宿主不会请求 server 的发布接口。手动启动不启用验收驱动。
 
-脚本还检查宿主未内置 `.fmp`/bytecode、runtimeId 与兼容性描述一致、实际嵌入的 Engine 匹配 DDM 工具链。SDK 接入只使用公开接口，HMAC key 与本地发布端点仅用于开发。
+脚本还检查宿主未内置 `.fma`/bytecode、runtimeId 与兼容性描述一致、实际嵌入的 Engine 匹配 DDM 工具链。SDK 接入只使用公开接口，HMAC key 与本地发布端点仅用于开发。

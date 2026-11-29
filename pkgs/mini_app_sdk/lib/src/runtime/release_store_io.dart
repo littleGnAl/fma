@@ -8,11 +8,22 @@ import 'atomic_file_io.dart';
 import 'release.dart';
 import 'release_cache.dart';
 
+/// Stores locally healthy releases as JSON files with hashed filenames.
+///
+/// Keeps the current record under `active/` and individual records under
+/// `versions/` within [rootDirectory]. Server publication, package downloads,
+/// and package eviction are handled separately.
 final class FileMiniAppReleaseStore implements MiniAppReleaseStore {
+  /// Uses [rootDirectory], creating directories as needed when writing.
   FileMiniAppReleaseStore(this.rootDirectory);
 
+  /// The root directory for current and per-version metadata records.
   final Directory rootDirectory;
 
+  /// Reads the current healthy record, or returns `null` if absent.
+  ///
+  /// Throws [FormatException] for invalid JSON, fields, or mismatched App and
+  /// runtime identifiers. File I/O failures propagate.
   @override
   Future<MiniAppRelease?> read(String appId, String runtimeId) async {
     final file = _activeReleaseFile(appId, runtimeId);
@@ -23,6 +34,10 @@ final class FileMiniAppReleaseStore implements MiniAppReleaseStore {
     );
   }
 
+  /// Reads a recorded version, or returns `null` if absent.
+  ///
+  /// Throws [FormatException] for invalid content or a release whose cache key
+  /// differs from [cacheKey]. File I/O failures propagate.
   @override
   Future<MiniAppRelease?> readVersion(String cacheKey) async {
     final release = await _readRelease(_versionFile(cacheKey));
@@ -62,6 +77,10 @@ final class FileMiniAppReleaseStore implements MiniAppReleaseStore {
     return release;
   }
 
+  /// Writes [release]'s version record, then updates its current healthy record.
+  ///
+  /// Each file is replaced atomically; the two writes are not a transaction.
+  /// Older version records remain available. File I/O failures propagate.
   @override
   Future<void> write(MiniAppRelease release) async {
     final content = utf8.encode(

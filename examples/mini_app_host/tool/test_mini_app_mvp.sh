@@ -40,7 +40,7 @@ for release in "example_a:$MINI_APP_EXAMPLE_A_V1_VERSION" \
   app_id="${release%%:*}"
   version="${release#*:}"
   package="$(find "$REPOSITORY/packages" -maxdepth 1 -type f \
-    -name "$app_id-$version-*.fmp" -print -quit)"
+    -name "$app_id-$version-*.fma" -print -quit)"
   [[ -n "$package" ]] || {
     echo "error: mini-app package was not generated for $app_id $version" >&2
     exit 1
@@ -130,7 +130,7 @@ SKIP_DDM_BYTECODE_BUILD=true \
 APP_BUNDLE="$APP_ROOT/build/ios/iphonesimulator/Runner.app"
 BUNDLED_MINI_APP_CODE="$(
   find "$APP_BUNDLE" -type f \
-    \( -name '*.bytecode' -o -name '*.fmp' \) \
+    \( -name '*.bytecode' -o -name '*.fma' \) \
     -print -quit
 )"
 if [[ -n "$BUNDLED_MINI_APP_CODE" ]]; then

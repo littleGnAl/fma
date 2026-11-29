@@ -154,7 +154,7 @@ final class _PackageFixture {
       version: '1.0.0',
       buildId: 'mvp.1',
       runtimeId: 'ios-simulator-debug-ddm-mvp-v1',
-      packageUri: Uri.parse('http://127.0.0.1:8088/packages/hello-1.fmp'),
+      packageUri: Uri.parse('http://127.0.0.1:8088/packages/hello-1.fma'),
       packageSha256: sha256Hex(packageBytes),
       packageSize: packageBytes.length,
     );

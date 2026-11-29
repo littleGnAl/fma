@@ -1,11 +1,30 @@
+/// Progress states reported while preparing a mini-app page or package.
+///
+/// Cached packages and running sessions can skip stages. These stages do not
+/// measure the percentage of work completed.
 enum MiniAppPreparationStage {
+  /// Selecting a release compatible with the host runtime.
   resolving,
+
+  /// Fetching package bytes from the artifact transport.
   downloading,
+
+  /// Checking the downloaded or cached package.
   verifying,
+
+  /// Writing verified package bytes to the package store.
   installing,
+
+  /// Loading dynamic bytecode and obtaining the App factory.
   loading,
+
+  /// Creating the App and delivering its launch lifecycle event.
   creating,
+
+  /// Obtaining the requested page factory and delivering page load.
   resolvingPage,
+
+  /// Preparation failed and the splash is waiting for retry or cancellation.
   awaitingRetry,
 }
 

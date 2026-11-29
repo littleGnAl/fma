@@ -5,7 +5,7 @@
 >
 > 厂商官方资料的逐项证据、历史资料时效说明和事实/推断边界，见[官方资料证据附录](./mini-app-runtime-official-sources.md)。
 
-> 文档状态（2026-10-28）：本文保留 2026-08-26 的行业调研及当时仓库实验快照，第 10 节的能力缺口和后续建议不代表当前实现。现有 SDK 已支持独立下载、校验和缓存 `.fmp`，示例宿主不内置这些动态包；当前能力与运行入口见 [SDK README](../pkgs/mini_app_sdk/README.md)、[构建工具文档](../pkgs/mini_app_tool/README.md)和 [根 README](../README.md)。
+> 文档状态（2026-10-28）：本文保留 2026-08-26 的行业调研及当时仓库实验快照，第 10 节的能力缺口和后续建议不代表当前实现。现有 SDK 已支持独立下载、校验和缓存 `.fma`，示例宿主不内置这些动态包；当前能力与运行入口见 [SDK README](../pkgs/mini_app_sdk/README.md)、[构建工具文档](../pkgs/mini_app_tool/README.md)和 [根 README](../README.md)。
 
 ## 1. 结论先行
 
@@ -285,7 +285,7 @@ rollout cohort
 
 ## 10. 对当前 Flutter DDM 项目的启示
 
-本节记录调研时点的 DDM demo：Flutter 宿主已经可以加载 Dart bytecode 模块，模块能调用宿主 API、返回 Widget，甚至维护 `StatefulWidget` 状态。当时模块仍作为 App assets 随包发布，尚未构成完整的“线上小程序平台”；后续 `.fmp` 独立下发与 SDK 实现见上述现行文档。
+本节记录调研时点的 DDM demo：Flutter 宿主已经可以加载 Dart bytecode 模块，模块能调用宿主 API、返回 Widget，甚至维护 `StatefulWidget` 状态。当时模块仍作为 App assets 随包发布，尚未构成完整的“线上小程序平台”；后续 `.fma` 独立下发与 SDK 实现见上述现行文档。
 
 基于这些结论形成的具体框架方案见[《基于 Flutter DDM 的小程序框架实现方案》](flutter-ddm-mini-app-framework-design.md)。
 

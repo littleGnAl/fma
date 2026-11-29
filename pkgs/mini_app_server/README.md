@@ -29,7 +29,7 @@ curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_a/active?version=1.0.0'
 
 所有 App 启动时均未发布。每个 App 的发布状态独立且只保存在内存，服务重启后需重新发布；旧清单中的 `initialActiveVersion` 不生效。发布不会改变已经存活的客户端会话。
 
-该服务延续当前 MVP 的开发接口，不包含上传、持久化或生产后台能力。示例运行与在线/离线验收见 [宿主示例](../../examples/mini_app_host/README.md)。
+该服务延续当前 MVP 的开发接口，不包含上传、持久化或生产后台能力。示例运行与在线/离线验收见 [宿主示例](https://github.com/littleGnAl/fma/blob/main/examples/mini_app_host/README.md)。
 
 ## 验证
 
