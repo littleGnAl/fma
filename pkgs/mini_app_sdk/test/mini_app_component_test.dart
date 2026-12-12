@@ -242,8 +242,9 @@ void main() {
     late NavigatingProvider provider;
     final loader = TestDdmRuntime()
       ..entrypoint = (MiniAppScope scope) {
-        if (scope.appId == 'consumer')
+        if (scope.appId == 'consumer') {
           return ConsumerApp(scope, showComponent: showComponent);
+        }
         return provider = NavigatingProvider(scope, (_) {});
       };
     final manager = fixture.manager(loader, idleTimeout: Duration.zero);
@@ -378,11 +379,12 @@ class ValidatingProvider extends ProviderApp {
     String route, {
     Object? args,
   }) {
-    if (args != 'valid')
+    if (args != 'valid') {
       throw const MiniAppException(
         code: MiniAppErrorCode.invalidArguments,
         message: 'Expected valid arguments',
       );
+    }
     return super.componentFactory(route, args: args);
   }
 }

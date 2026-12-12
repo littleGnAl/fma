@@ -32,10 +32,11 @@ final class BuildPlan {
     required this.output,
     required String flutterRoot,
   }) : toolchain = DdmToolchain(flutterRoot, mode) {
-    if (modules.isEmpty)
+    if (modules.isEmpty) {
       throw const FormatException(
         'Specify at least one --module <project directory>.',
       );
+    }
     final buildRoot = p.join(host.package.directory.path, 'build');
     if (!p.isWithin(buildRoot, output.path)) {
       throw const FormatException(
@@ -255,8 +256,9 @@ final class BuildPlan {
     try {
       staging.renameSync(output.path);
     } on Object {
-      if (previous != null)
+      if (previous != null) {
         Directory(p.join(previous.path, 'output')).renameSync(output.path);
+      }
       if (previous != null) previous.deleteSync();
       rethrow;
     }
@@ -377,8 +379,9 @@ final class DdmToolchain {
       file('bin/cache/engine.stamp'),
       file('bin/cache/dart-sdk/revision'),
     ]) {
-      if (!input.existsSync())
+      if (!input.existsSync()) {
         throw FormatException('Required build input not found: ${input.path}');
+      }
     }
     final marker = File(p.join(root.parent.path, '.flutter-source-revision'));
     if (p.basename(root.path) == 'flutter' && marker.existsSync()) {

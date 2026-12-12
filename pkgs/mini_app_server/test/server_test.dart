@@ -326,8 +326,7 @@ void _writeRepository(
         jsonEncode({
           'schemaVersion': 1,
           'appId': appId,
-          if (legacyInitialVersion != null)
-            'initialActiveVersion': legacyInitialVersion,
+          'initialActiveVersion': ?legacyInitialVersion,
           'releases': {
             for (final version in ['1.0.0', '2.0.0'])
               version: {

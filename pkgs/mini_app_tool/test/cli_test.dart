@@ -947,10 +947,7 @@ class _Projects {
         'environment': {'sdk': '>=3.14.0-143.0.dev <4.0.0'},
         if (marked)
           'flutter_mini_app': {
-            'module': {
-              'entrypoint': 'lib/module.dart',
-              if (miniApp != null) 'mini_app': miniApp,
-            },
+            'module': {'entrypoint': 'lib/module.dart', 'mini_app': ?miniApp},
           },
       }),
     );

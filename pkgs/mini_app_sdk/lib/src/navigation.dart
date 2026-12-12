@@ -357,10 +357,11 @@ class _HostState extends State<MiniAppHost> {
   void dispose() {
     _installed[widget.navigatorKey] = null;
     for (final request in _requests.toList()) {
-      if (request.committed)
+      if (request.committed) {
         request.finish(null);
-      else
+      } else {
         request.cancel();
+      }
     }
     widget.manager._componentPins.removeWhere(
       (key, _) => identical(key.$1, _componentOwner),
@@ -436,7 +437,9 @@ final class _Source {
   bool alive = true;
   void dispose() {
     alive = false;
-    for (final request in pending.toList()) request.cancel();
+    for (final request in pending.toList()) {
+      request.cancel();
+    }
   }
 }
 
@@ -516,8 +519,9 @@ final class _OpenRequest<T extends Object?> extends ChangeNotifier
     final attempt = _retry;
     if (attempt == null) return null;
     return () {
-      if (valid && identical(_retry, attempt) && !attempt.isCompleted)
+      if (valid && identical(_retry, attempt) && !attempt.isCompleted) {
         attempt.complete();
+      }
     };
   }
 
@@ -592,8 +596,9 @@ final class _OpenRequest<T extends Object?> extends ChangeNotifier
     scheduleMicrotask(() {
       if (!host.mounted) return;
       final navigator = host.widget.navigatorKey.currentState;
-      if (route.isActive && navigator != null && navigator.mounted)
+      if (route.isActive && navigator != null && navigator.mounted) {
         navigator.removeRoute(route);
+      }
     });
   }
 

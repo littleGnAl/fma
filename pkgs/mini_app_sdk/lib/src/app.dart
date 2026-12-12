@@ -148,8 +148,8 @@ final class MiniAppLifecycleEvent {
   /// Asserts that [type] is a page lifecycle type.
   const MiniAppLifecycleEvent.page({
     required this.type,
-    required String pageId,
-    required String route,
+    required String this.pageId,
+    required String this.route,
     this.args,
   }) : assert(
          type == MiniAppLifecycleType.pageLoad ||
@@ -157,9 +157,7 @@ final class MiniAppLifecycleEvent {
              type == MiniAppLifecycleType.pageReady ||
              type == MiniAppLifecycleType.pageHide ||
              type == MiniAppLifecycleType.pageUnload,
-       ),
-       pageId = pageId,
-       route = route;
+       );
 
   /// The lifecycle transition.
   final MiniAppLifecycleType type;
@@ -259,8 +257,9 @@ bool _canRetryPreparation(Object error) {
         MiniAppErrorCode.downloadFailed,
         MiniAppErrorCode.installFailed,
         MiniAppErrorCode.bytecodeLoadFailed,
-      }.contains(error.code))
+      }.contains(error.code)) {
     return false;
+  }
   final cause = error is MiniAppException ? error.cause : error;
   return cause is IOException ||
       cause is TimeoutException ||

@@ -160,8 +160,9 @@ final class MiniAppManager {
       await session.end();
       _checkOpen();
     }
-    if (component)
+    if (component) {
       _componentPins.putIfAbsent(key, () => session!.scope.release);
+    }
     return session.retain();
   }
 
@@ -365,11 +366,12 @@ final class _Session {
   final _ended = Completer<void>();
 
   _Lease retain() {
-    if (_ending)
+    if (_ending) {
       throw const MiniAppException(
         code: MiniAppErrorCode.scopeClosed,
         message: 'App is ending.',
       );
+    }
     _idle?.cancel();
     references++;
     return _Lease(this);

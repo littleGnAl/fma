@@ -75,8 +75,9 @@ final class BuildPackage {
     final local = File(
       p.join(directory.path, '.dart_tool/package_config.json'),
     );
-    if (local.existsSync() || manifest['resolution'] != 'workspace')
+    if (local.existsSync() || manifest['resolution'] != 'workspace') {
       return local;
+    }
     var ancestor = directory.parent;
     while (true) {
       final file = File(
@@ -208,8 +209,9 @@ String requiredString(Map<String, Object?> map, String name) {
 
 void checkKeys(Map<String, Object?> map, Set<String> allowed) {
   final unexpected = map.keys.toSet().difference(allowed);
-  if (unexpected.isNotEmpty)
+  if (unexpected.isNotEmpty) {
     throw FormatException('Unknown configuration keys: $unexpected');
+  }
 }
 
 String checkedRelativePath(String value) {
@@ -225,8 +227,9 @@ String checkedRelativePath(String value) {
 
 String containedPath(String root, String relative) {
   final path = p.normalize(p.join(root, checkedRelativePath(relative)));
-  if (!p.isWithin(root, path))
+  if (!p.isWithin(root, path)) {
     throw FormatException('Path escapes its package: $relative');
+  }
   return path;
 }
 

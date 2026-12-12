@@ -351,8 +351,9 @@ class FailingCleanupApp extends TestApp {
   @override
   void onLifecycle(MiniAppLifecycleEvent event) {
     if (event.type == MiniAppLifecycleType.pageUnload ||
-        event.type == MiniAppLifecycleType.appClose)
+        event.type == MiniAppLifecycleType.appClose) {
       throw StateError('cleanup event failed');
+    }
   }
 
   @override

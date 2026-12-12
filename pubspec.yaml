@@ -15,6 +15,9 @@ workspace:
   - examples/mini_apps/example_a_v2
   - examples/mini_apps/example_b
 
+dev_dependencies:
+  lints: ^6.1.0
+
 dependency_overrides:
   # This archive-based Flutter checkout reports 0.0.0-unknown. Use the
   # flutter_test-requested package without its Flutter-version metadata check.

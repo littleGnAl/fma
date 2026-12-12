@@ -129,11 +129,12 @@ class _ComponentState extends State<MiniAppComponent>
     _builder = null;
     try {
       _validateRoute(widget.route);
-      if (widget.appId.isEmpty)
+      if (widget.appId.isEmpty) {
         throw const MiniAppException(
           code: MiniAppErrorCode.invalidArguments,
           message: 'appId must not be empty.',
         );
+      }
       final consumer = source.session;
       if (consumer != null &&
           consumer.scope.appId != widget.appId &&

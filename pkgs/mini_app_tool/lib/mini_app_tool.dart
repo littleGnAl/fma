@@ -58,23 +58,26 @@ Future<int> runMiniAppTool(
       out.writeln('mini_app_tool build [options]\n${parser.usage}');
       return 0;
     }
-    if (options.rest.length != 1)
+    if (options.rest.length != 1) {
       throw const FormatException('Expected one command.');
+    }
     final command = options.rest.single;
     if (command != 'build') throw FormatException('Unknown command: $command');
     final hostPath = options.option('host');
-    if (hostPath == null)
+    if (hostPath == null) {
       throw const FormatException('build requires --host <project directory>.');
+    }
     final host = HostConfiguration(
       BuildPackage.load(hostPath),
       entrypoint: options.option('entrypoint'),
       interface: options.option('interface'),
     );
     final modulePaths = options.multiOption('module');
-    if (modulePaths.isEmpty)
+    if (modulePaths.isEmpty) {
       throw const FormatException(
         'Specify at least one --module <project directory>.',
       );
+    }
     final modules = loadModules(modulePaths);
     final mode = options.option('mode')!;
     final plan = BuildPlan(
