@@ -2,23 +2,9 @@
 
 面向当前固定 Flutter DDM 工具链的构建打包 CLI。通过 `--host` 指定一个宿主工程，通过重复的 `--module` 指定本次编译的模块工程。配置来自各工程的 pubspec，不要求这些工程属于同一个 workspace。
 
-CLI 只提供 `build`；配置预览由 `build --dry-run` 承担。开发服务由独立的 [mini_app_server](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_server/README.md) 提供。
+CLI 只提供 `build`；配置预览由 `build --dry-run` 承担。开发服务由独立的 [mini_app_server](../mini_app_server/README.md) 提供。
 
-## 已确认职责与实现状态
-
-| 能力 | 已确认目标 | 当前实现 |
-| --- | --- | --- |
-| `build` | 当前 MVP 的 CLI 核心命令，负责依赖准备、编译和打包 | 已实现，继续保留 |
-| 配置校验与预览 | 由 `build` 和 `build --dry-run` 承担 | 已实现 |
-| host API 协议版本 | 由公共协议定义，工具自动写入 manifest 和 runtimeId | 已实现，宿主不再填写该字段 |
-| `list`、`serve` | 从构建 CLI 移除 | 已移除；预览使用 `build --dry-run`，服务使用独立入口 |
-| HTTP 服务、版本发布与回退 | 由 `pkgs/mini_app_server` 独立 package 负责，示例脚本调用服务端完成演示 | 已拆出服务实现、入口与测试 |
-| 上传包 | 后续由 CLI 支持，命令和接口届时再设计 | 未实现，不作为本轮对齐的阻塞项 |
-| 选择发布版本 | 由服务端维护，示例脚本可调用发布接口；上传包不等于发布 | 已与构建分离 |
-
-单宿主表示一次构建针对一个宿主，不限制工程目录或入口文件名。精简以职责清晰、减少重复为准；有实际项目差异的配置继续保留。
-
-## 输入与构建契约（沿用现有规则）
+## 构建流程
 
 1. 从 `--host`、`--module` 指定的目录读取 pubspec；路径可以是绝对路径或相对调用者当前目录的路径。
 2. 宿主声明 `flutter_mini_app.host`，每个显式传入的模块声明 `flutter_mini_app.module`。普通依赖包无需作为模块传入。
@@ -80,7 +66,7 @@ host API 版本由公共协议的 `miniAppHostApiVersion` 定义，工具自动�
 
 CLI 的 `--entrypoint`、`--interface` 覆盖值优先于 pubspec；两者仍为宿主 package 内的相对路径，可用于本次构建选择不同的宿主入口或接口文件。
 
-### 资源下发（已有能力）
+### 资源下发
 
 ```yaml
 assets:
@@ -89,7 +75,7 @@ assets:
 
 左侧是包内资源的逻辑名称，右侧是相对模块工程的源文件路径。构建工具将资源写入 `.fma` 的 `assets/<逻辑名称>`，记录大小和 SHA-256；SDK 随整包下载、缓存和校验，再通过 `scope.assets.bytes('message.txt')` 读取。
 
-当前没有适配 Flutter 的 `Image.asset`、`rootBundle` 或 `AssetBundle` 查找机制；本轮不把这些能力写成已实现。
+当前没有适配 Flutter 的 `Image.asset`、`rootBundle` 或 `AssetBundle` 查找机制。
 
 ### 构建与发布
 
@@ -140,8 +126,6 @@ MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key \
 
 `--dry-run` 的 `dependencyCommands` 列出依赖准备命令；编译参数在实际 `pub get` 后根据生成的包配置确定，预览不猜测尚未解析的依赖路径。
 
-本仓库通过根 Dart workspace 组织 SDK、工具和 MiniApp 示例；加载器保留在 `pkgs/dynamic_modules`，Material 白名单由示例业务 UI 包 `examples/mini_app_material` 提供，导入 URI 为 `package:mini_app_material/mini_app_material.dart`。新增宿主维护自己的 UI 开放策略；框架的通用运行能力由 SDK 提供。这是依赖组织方式，不是构建工具的前提。独立目录中的宿主和模块也使用相同命令；无需手工维护 `package_config.json`。早期实验的 [历史 Release 包体测量](https://github.com/littleGnAl/fma/blob/main/research/ddm-release-size-comparison.md)保留为研究资料，不代表当前 MiniApp 的量测。
-
 ## 产物与失败保护
 
 ```text
@@ -162,35 +146,10 @@ MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key \
 
 runtimeId 绑定固定 Flutter/Dart revision、实际 Engine、平台 dill、host dill、dynamic interface、编译快照、宿主依赖信息、模式和 host API 版本。工具链、宿主或公共接口变化后应同时重建宿主和所有对应包，不复用旧 runtimeId。
 
-编译和打包先写入临时目录；全部成功才替换最终目录。已有目录没有本工具 `build.json` 标识时拒绝覆盖，依赖准备或编译失败均保留上一份成功产物。自定义输出不能是文件、符号链接或宿主 `build/` 外目录。同一输出目录不要并发构建。
+编译和打包先写入临时目录；全部成功才替换最终目录。预览和实际构建都检查已有目录，缺少本工具的常规 `build.json` 文件或使用符号链接作为标识时拒绝覆盖，依赖准备或编译失败均保留上一份成功产物。自定义输出不能是文件、符号链接或宿主 `build/` 外目录。同一输出目录不要并发构建。
 
-## 与独立服务端的协议边界
+## 发布与验证
 
-SDK 相关通用实现统一位于 `pkgs/`，服务端作为独立 package 位于 `pkgs/mini_app_server/`。它负责包存储、版本发布与回退，并向 SDK 提供发布元数据和下载接口。CLI 负责构建打包，后续可通过上传接口交付产物。两者通过共享的包格式和元数据协议对接，分别维护实现；服务端不依赖 CLI 的实现代码或构建流程。
+构建完成后，将 `repository/` 目录传给 [mini_app_server](../mini_app_server/README.md)，再调用发布接口。开发服务只读取包和版本清单，重启后需要重新发布。现成命令见[分步构建与启动服务](../../examples/mini_app_host/README.md#分步构建与启动服务)。
 
-公共协议由 `pkgs/mini_app_protocol/` 承载，CLI、SDK 和服务端按各自职责使用。`examples/` 仅保留示例应用、接入配置和调用服务的演示脚本，服务实现与服务测试随独立 package 放在 `pkgs/mini_app_server/`。
-
-共享约定包括 `.fma` 与 manifest 格式、应用和构建标识、runtimeId、包哈希及大小。服务端与 SDK 之间还约定发布元数据和下载接口；这些接口不属于 CLI 的运行职责。未来 CLI 的上传接口按服务端协议接入，上传与发布继续分开。
-
-`build.json`、`host.dill` 和本地输出目录是构建工具的产物组织方式，不要求服务端读取宿主 pubspec、复现构建目录或调用编译器。当前开发服务直接读取 `repository/` 中的包和版本清单，仅是示例的本地产物导入方式。
-
-`mini_app_protocol` 提供 `.fma` 格式、校验、签名、host API 版本，以及包元数据、版本清单和发布元数据的共享定义。CLI、服务端和 SDK 使用这些定义，HTTP 传输与发布状态分别由各自实现负责。
-
-服务入口、实现与测试均位于 [mini_app_server](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_server/README.md)，示例脚本负责启动与调用。HTTP 接口和内存发布状态沿用现有 MVP 行为；宿主操作见 [示例服务](https://github.com/littleGnAl/fma/blob/main/examples/mini_app_host/README.md#分步构建与启动服务)。
-
-### 职责范围
-
-- CLI 提供 `build`（含 `--dry-run`）；CLI 与服务端分别依赖公共协议，CLI 不依赖服务端实现。
-- 工具使用公共 host API 版本生成 manifest 和 runtimeId，保留产物校验。
-- 服务入口、实现和服务测试在 `pkgs/mini_app_server/`，保留现有 MVP 开发服务的 HTTP 接口、包下载、显式发布与回退行为，以及内存中的发布状态。
-- 包和版本清单继续作为本地示例导入协议，由独立服务端读取；服务端不依赖 `build.json`、宿主 kernel 或宿主构建过程。示例脚本负责启动和调用服务。
-
-服务持久化、生产后台能力和新的上传协议后续另行设计，不纳入本次迁移。
-
-## 测试
-
-根目录 `./tool/test.sh` 解析根 workspace 的依赖，覆盖 `pkgs/` 和 MiniApp 示例的静态分析，并运行本包的公开命令测试。纯 Dart 包使用 `dart test`，依赖 Flutter 的包使用 `flutter test`。CLI 测试验证显式工程输入、自动依赖准备、独立模块依赖、配置校验、构建不携带发布状态、公共 host API 版本写入、真实 bytecode 编译、签名资源打包和失败时保留旧产物；无需修改 Flutter 源码或缓存。服务测试在 `mini_app_server` 中通过独立命令与 HTTP 接口验证发布和版本切换。测试前仍需按根 README 安装 DDM Engine。
-
-完整真实 MiniApp 页面与在线/离线验收在 `examples/mini_app_host/tool/test_mini_app_mvp.sh`，不以 CLI 测试替代。
-
-配置校验和元数据预览通过 `build --dry-run` 测试；独立服务通过共享协议读取构建产物。SDK、Manager、Navigator、组件及在线/离线流程继续使用既有公开接口验收。
+在仓库根目录运行 `./tool/setup.sh` 和 `./tool/test.sh`。CLI 测试通过公开命令入口覆盖独立工程与 workspace、真实 bytecode 编译、签名打包、输出目录保护和失败回滚。iOS 端到端验收见[宿主示例](../../examples/mini_app_host/README.md#自动验收)。

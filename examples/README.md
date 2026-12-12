@@ -6,7 +6,7 @@
 ./examples/mini_app_host/tool/run_demo.sh
 ```
 
-在仓库根目录运行；需要 [固定 DDM 工具链](../README.md#环境与验证) 与可用 iOS Simulator。脚本构建、启动开发服务、发布基线并打开宿主，按 Ctrl-C 停止服务后可继续演示离线。
+在仓库根目录运行；需要 [固定 DDM 工具链](../README.zh-CN.md#快速开始) 与可用 iOS Simulator。脚本构建、启动开发服务、发布基线并打开宿主，按 Ctrl-C 停止服务后可继续演示离线。
 
 | 目录 | 职责 |
 | --- | --- |
@@ -20,4 +20,4 @@
 
 本仓库通过根 Dart workspace 组织示例，通用工具使用显式 `--host` 与 `--module` 输入，不要求同一 workspace。新增 demo 模块的选择放在示例脚本，通用 CLI 不维护 App 名单。构建、启动服务和发布仍是独立操作，`run_demo.sh` 只是把本示例的操作串起来。
 
-详细操作、版本锁定与离线步骤见 [宿主 README](mini_app_host/README.md)。纯 package 检查运行 `./tool/test.sh`；完整验收运行 `./examples/mini_app_host/tool/test_mini_app_mvp.sh`，后者已包含前者。历史 DDM 包体数据保留在 [研究报告](../research/ddm-release-size-comparison.md)，不代表当前 demo 的包体。
+详细操作、版本锁定与离线步骤见 [宿主 README](mini_app_host/README.md)。静态分析和包测试运行 `./tool/test.sh`；完整验收运行 `./examples/mini_app_host/tool/test_mini_app_mvp.sh`，后者已包含前者。历史 DDM 包体数据保留在 [研究报告](../docs/research/ddm-release-size-comparison.md)，不代表当前 demo 的包体。

@@ -227,7 +227,7 @@ Flutter tool 编译普通 Flutter 宿主时使用 `TargetModel.flutter`。因此
 ```
 
 - [`dart2bytecode` 官方源码](https://dart.googlesource.com/sdk/+/refs/heads/base/pkg/dart2bytecode/lib/dart2bytecode.dart)
-- [Flutter tool 设置 `TargetModel.flutter`](flutter/packages/flutter_tools/lib/src/build_system/targets/common.dart#L229)
+- [Flutter tool 设置 `TargetModel.flutter`](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/build_system/targets/common.dart#L229)
 
 ### Flutter tool 可以透传 `--dynamic-interface`
 
@@ -255,10 +255,10 @@ flutter build ios \
 
 相关 Flutter tool 实现：
 
-- [`flutter run` 注册透传参数](flutter/packages/flutter_tools/lib/src/commands/run.dart#L460)
-- [`flutter build ios` 注册透传参数](flutter/packages/flutter_tools/lib/src/commands/build_ios.dart#L907)
-- [参数定义](flutter/packages/flutter_tools/lib/src/runner/flutter_command.dart#L999)
-- [参数加入 frontend server 命令](flutter/packages/flutter_tools/lib/src/compile.dart#L397)
+- [`flutter run` 注册透传参数](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/commands/run.dart#L460)
+- [`flutter build ios` 注册透传参数](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/commands/build_ios.dart#L907)
+- [参数定义](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/runner/flutter_command.dart#L999)
+- [参数加入 frontend server 命令](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/compile.dart#L397)
 
 ### AOT 与 Debug/JIT 的差异
 
@@ -279,8 +279,8 @@ AOT Kernel 编译则是非增量编译。因此当前结论为：
 | `flutter run` Debug | 是 | 否，当前增量分支未应用 |
 | `flutter build ios --debug` | 是 | 否，当前也走增量编译 |
 
-- [Flutter Debug 启用增量编译](flutter/packages/flutter_tools/lib/src/compile.dart#L381)
-- [Flutter AOT 不使用增量初始化](flutter/packages/flutter_tools/lib/src/build_system/targets/common.dart#L292)
+- [Flutter Debug 启用增量编译](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/compile.dart#L381)
+- [Flutter AOT 不使用增量初始化](https://github.com/flutter/flutter/blob/ca65e673b81f382debd360b837c0359597995119/packages/flutter_tools/lib/src/build_system/targets/common.dart#L292)
 - [frontend server 的 dynamic interface 与增量分支](https://dart.googlesource.com/sdk/+/refs/tags/3.12.0-164.0.dev/pkg/frontend_server/lib/frontend_server.dart#613)
 
 因此不需要为了 Release/AOT 宿主专门修改 Flutter tool，可以使用

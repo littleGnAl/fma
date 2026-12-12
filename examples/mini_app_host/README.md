@@ -4,7 +4,7 @@
 
 ## 启动
 
-需要 macOS、Xcode / iOS Simulator 和仓库的固定 DDM 工具链，环境准备见 [根 README](../../README.md#环境与验证)。在仓库根目录运行：
+需要 macOS、Xcode / iOS Simulator 和仓库的固定 DDM 工具链，环境准备见 [根 README](../../README.zh-CN.md#快速开始)。在仓库根目录运行：
 
 ```bash
 ./examples/mini_app_host/tool/run_demo.sh
@@ -92,7 +92,7 @@ SKIP_DDM_BYTECODE_BUILD=true SIMULATOR_ID=<simulator-udid> \
   ./examples/mini_app_host/tool/build_ios_simulator.sh
 ```
 
-服务和构建使用相同开发 key。服务启动时所有 App 都未发布，发布状态只在内存中保存，重启后需重新发布。服务运行期间重新构建会替换产物目录，需重新启动服务并发布。
+打包工具与宿主使用相同的开发 key，服务端不需要签名密钥。服务启动时所有 App 都未发布，发布状态只在内存中保存，重启后需重新发布。服务运行期间重新构建会替换产物目录，需重新启动服务并发布。
 
 服务接口见 [mini_app_server](../../pkgs/mini_app_server/README.md)。CLI 只负责构建打包，不提供服务或发布命令。只有示例脚本知道 Example A v1/v2 与 Example B 的演示组合。
 

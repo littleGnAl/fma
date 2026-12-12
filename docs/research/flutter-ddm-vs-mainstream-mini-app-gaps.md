@@ -6,7 +6,7 @@
 >
 > 口径：只把仓库中的真实实现算作“已有”；设计文档中的设想不算已经完成。本文接受“DDM bytecode 可以动态下发和执行”为前提，不重新调研 DDM 官方代码，也不讨论 route 的声明格式。
 >
-> 文档状态（2026-10-28）：本文是早期 MVP 的能力快照及后续讨论记录。“当前”“已有”“缺失”和“待确认”均指调研或补充记录时点，不作为现行 SDK 契约或本轮实施的待确认清单。现行接入与能力见 [SDK README](../pkgs/mini_app_sdk/README.md)，构建与服务端边界见 [构建工具文档](../pkgs/mini_app_tool/README.md)，目录和运行入口见 [根 README](../README.md)。
+> 文档状态（2026-10-28）：本文是早期 MVP 的能力快照及后续讨论记录。“当前”“已有”“缺失”和“待确认”均指调研或补充记录时点，不作为现行 SDK 契约或本轮实施的待确认清单。现行接入与能力见 [SDK README](../../pkgs/mini_app_sdk/README.md)，构建与服务端边界见 [构建工具文档](../../pkgs/mini_app_tool/README.md)，目录和运行入口见 [根 README](../../README.md)。
 >
 > 代码证据中的 `ddm_demo/` 是原仓库目录，以下以代码文本保留历史路径及当时的类型名称；这些路径和类型不保证在现行实现中存在，不将它们机械映射为新实现的源码证据。
 
@@ -26,7 +26,7 @@ release 元数据
   → 新 session 更新或回退
 ```
 
-现行运行与验收入口见 [宿主示例 README](../examples/mini_app_host/README.md) 与 [test_mini_app_mvp.sh](../examples/mini_app_host/tool/test_mini_app_mvp.sh)。下文保留历史比较：当时的实现已经不只是一个 DDM loader demo，但离微信、支付宝等“完整小程序平台”还差三层：
+现行运行与验收入口见 [宿主示例 README](../../examples/mini_app_host/README.md) 与 [test_mini_app_mvp.sh](../../examples/mini_app_host/tool/test_mini_app_mvp.sh)。下文保留历史比较：当时的实现已经不只是一个 DDM loader demo，但离微信、支付宝等“完整小程序平台”还差三层：
 
 1. **稳定运行时契约**：生命周期、页面栈、宿主 API、权限、资源和私有存储。
 2. **可信执行边界**：生产签名、发布身份、能力隔离、故障隔离和版本兼容策略。
@@ -153,7 +153,7 @@ release 元数据
 
 这是**尽早定架构**项：先定义小而稳定、由宿主发出的生命周期事件和页面栈状态机，具体 TabBar/UI 可以后补。
 
-2026-09-08 的目标协议已简化：移除公共 `MiniAppDefinition` 和 Config 包装层，DDM 入口返回可复用的 `MiniAppFactory` 函数，每个新 session 通过它创建 `MiniApp`。App 保留四个方法：带 `args` 的 `pageFactory`、`componentFactory`，以及 `onLifecycle`、`close`。宿主 `MiniAppSession` 管理版本、页面、组件引用和资源；恢复及内部导航复用原 App。具体接口见[框架设计第 7 节](flutter-ddm-mini-app-framework-design.md#7-简化的-app-与共享组件协议)。无 route 列表时改为按请求校验，默认入口和启动前能力预检不再隐含存在。当时组件实例复用策略尚待确认，也尚未迁移当时的 MVP；现行接口与运行行为以 [SDK README](../pkgs/mini_app_sdk/README.md) 为准。
+2026-09-08 的目标协议已简化：移除公共 `MiniAppDefinition` 和 Config 包装层，DDM 入口返回可复用的 `MiniAppFactory` 函数，每个新 session 通过它创建 `MiniApp`。App 保留四个方法：带 `args` 的 `pageFactory`、`componentFactory`，以及 `onLifecycle`、`close`。宿主 `MiniAppSession` 管理版本、页面、组件引用和资源；恢复及内部导航复用原 App。具体接口见[框架设计第 7 节](flutter-ddm-mini-app-framework-design.md#7-简化的-app-与共享组件协议)。无 route 列表时改为按请求校验，默认入口和启动前能力预检不再隐含存在。当时组件实例复用策略尚待确认，也尚未迁移当时的 MVP；现行接口与运行行为以 [SDK README](../../pkgs/mini_app_sdk/README.md) 为准。
 
 ## 5. 宿主能力、权限与隐私
 
@@ -252,7 +252,7 @@ session.close
 
 ## 当时的推荐优先级（历史讨论）
 
-以下保留调研时的建议，不表示这些条目都是本期迁移的前置条件。现行范围与确认状态以 [SDK README](../pkgs/mini_app_sdk/README.md) 和 [构建工具文档](../pkgs/mini_app_tool/README.md) 为准。
+以下保留调研时的建议，不表示这些条目都是本期迁移的前置条件。现行范围与确认状态以 [SDK README](../../pkgs/mini_app_sdk/README.md) 和 [构建工具文档](../../pkgs/mini_app_tool/README.md) 为准。
 
 ### P0：继续扩展 MVP 前确定
 
@@ -280,7 +280,7 @@ session.close
 
 ## 资料边界
 
-- 历史实现事实来自原 `ddm_demo/` 目录下的源码、测试和构建脚本；现行目录与操作入口见 [根 README](../README.md)。
+- 历史实现事实来自原 `ddm_demo/` 目录下的源码、测试和构建脚本；现行目录与操作入口见 [根 README](../../README.md)。
 - 主流动态下发、执行、分包、更新与安全事实汇总见 [`mini-app-runtime-official-sources.md`](./mini-app-runtime-official-sources.md)。
 - 路由定义方式单独见 [`mainstream-mini-app-routing.md`](./mainstream-mini-app-routing.md)，本文不重复比较 route 真相源。
 - Flutter DDM 框架的设计演进见 [框架设计](./flutter-ddm-mini-app-framework-design.md)；本文标为“缺失”的能力仅反映历史快照，不据此判断现行实现。

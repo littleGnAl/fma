@@ -10,4 +10,4 @@ SDK、构建工具和独立服务端共用的纯 Dart 协议包，不依赖 Flut
 
 包协议、分发元数据 schema 和 host API 版本各自表达不同约束。版本清单不因排序、默认值或旧 `initialActiveVersion` 字段自动发布。
 
-CLI 只负责构建打包；服务端维护发布状态与 HTTP 行为。运行说明见 [构建工具](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_tool/README.md)、[服务端](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_server/README.md)和 [SDK](https://github.com/littleGnAl/fma/blob/main/pkgs/mini_app_sdk/README.md)。
+CLI 只负责构建打包；服务端维护发布状态与 HTTP 行为。运行说明见 [构建工具](../mini_app_tool/README.md)、[服务端](../mini_app_server/README.md)和 [SDK](../mini_app_sdk/README.md)。

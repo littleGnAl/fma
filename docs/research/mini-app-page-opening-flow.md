@@ -6,7 +6,7 @@
 >
 > 资料口径：官方文档；微信页面本次经普通 HTTP 请求读取到正文，抖音与支付宝页面通过网页读取核查。没有搜索 DDM 官方代码。本文描述公开行为，不推定宿主内部类、线程调度或所有回调的精确交错顺序。
 >
-> 文档状态（2026-10-28）：行业资料保留原核查时点；第 10 节及后续 Flutter MVP 对照是早期实现快照与设计讨论，不是现行 SDK 契约，也不重新打开已经确认的选择。现行接入与运行行为见 [SDK README](../pkgs/mini_app_sdk/README.md)，构建及服务端边界见 [构建工具文档](../pkgs/mini_app_tool/README.md)，目录和运行入口见 [根 README](../README.md)。
+> 文档状态（2026-10-28）：行业资料保留原核查时点；第 10 节及后续 Flutter MVP 对照是早期实现快照与设计讨论，不是现行 SDK 契约，也不重新打开已经确认的选择。现行接入与运行行为见 [SDK README](../../pkgs/mini_app_sdk/README.md)，构建及服务端边界见 [构建工具文档](../../pkgs/mini_app_tool/README.md)，目录和运行入口见 [根 README](../../README.md)。
 
 ## 1. 先区分三种“打开”
 
@@ -201,4 +201,4 @@ flowchart TD
 
 这是基于上述职责分层提出的可选设计，不是对当前 Flutter MVP 的实现修改，也不是要求所有内部跳转都新增宿主 loading route。缓存命中时可直接推进，不需要为了固定动画人为制造等待。
 
-2026-09-10 本项目进一步收敛：上述等待与准备分支全部封装在 `MiniAppNavigator` 内，业务只提交导航请求；宿主启动 UI 的定制入口命名为 `splashWidgetBuilder`。已有可用 App 时内部直接创建并 push 目标页，不强制经过 GatePage；只有安装缓存时仍需内部完成必要的代码加载与 App 创建。详见[框架设计第 9 节](flutter-ddm-mini-app-framework-design.md#9-路由与按需下载)。这是当时的项目设计记录，不是对行业内部实现的断言；现行实现状态以 [SDK README](../pkgs/mini_app_sdk/README.md) 为准。
+2026-09-10 本项目进一步收敛：上述等待与准备分支全部封装在 `MiniAppNavigator` 内，业务只提交导航请求；宿主启动 UI 的定制入口命名为 `splashWidgetBuilder`。已有可用 App 时内部直接创建并 push 目标页，不强制经过 GatePage；只有安装缓存时仍需内部完成必要的代码加载与 App 创建。详见[框架设计第 9 节](flutter-ddm-mini-app-framework-design.md#9-路由与按需下载)。这是当时的项目设计记录，不是对行业内部实现的断言；现行实现状态以 [SDK README](../../pkgs/mini_app_sdk/README.md) 为准。

@@ -6,7 +6,7 @@
 >
 > 本文区分已公开的共同模式、微信特定规则，以及保持现有 `MiniApp.componentFactory` 协议时的映射建议。后者不是声称各平台内部采用相同的类或缓存键。
 >
-> 2026-09-16 本项目范围更新：暂不考虑 reLaunch 及隐式清栈，以下相关内容仅保留为行业事实；SDK、页面映射与验收要求的设计记录集中于 [SDK 契约草案](mini-app-sdk-contract-draft.md)，相关契约已确认并迁移。现行接入与实现范围见 [SDK README](../pkgs/mini_app_sdk/README.md)，当前工具与独立服务端的实现和命令见 [mini_app_tool README](../pkgs/mini_app_tool/README.md)。
+> 2026-09-16 本项目范围更新：暂不考虑 reLaunch 及隐式清栈，以下相关内容仅保留为行业事实；SDK、页面映射与验收要求的设计记录集中于 [SDK 契约草案](mini-app-sdk-contract-draft.md)，相关契约已确认并迁移。现行接入与实现范围见 [SDK README](../../pkgs/mini_app_sdk/README.md)，当前工具与独立服务端的实现和命令见 [mini_app_tool README](../../pkgs/mini_app_tool/README.md)。
 
 ## 1. 可以直接采用的共同模式：复用存活运行，而不是每次打开都创建 App
 

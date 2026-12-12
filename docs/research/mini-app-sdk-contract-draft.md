@@ -2,7 +2,7 @@
 
 > 整理日期：2026-09-16；状态核对：2026-10-28。本文保留 SDK 设计与验收记录，所列 B1/B2/B3 已确认并完成 SDK 迁移，不再作为待确认分组。
 >
-> 现行接入与实现范围以 [MiniApp SDK README](../pkgs/mini_app_sdk/README.md) 为准；当前 CLI 与服务端迁移的已确认目标和范围以 [mini_app_tool README](../pkgs/mini_app_tool/README.md) 为准。下面保留的“草案”“建议”和迁移前类名用于记录设计过程，不表示 SDK 尚未实现。
+> 现行接入与实现范围以 [MiniApp SDK README](../../pkgs/mini_app_sdk/README.md) 为准；当前 CLI 与服务端迁移的已确认目标和范围以 [mini_app_tool README](../../pkgs/mini_app_tool/README.md) 为准。下面保留的“草案”“建议”和迁移前类名用于记录设计过程，不表示 SDK 尚未实现。
 >
 > 工具与服务端已按确认方案调整：CLI 只提供构建，服务入口、实现与测试位于 `pkgs/mini_app_server/`，host API 版本由公共协议定义并由工具自动写入。本文保留 SDK 契约记录，不扩展 SDK 公共接口。
 >
@@ -19,7 +19,7 @@
 - `push<T>` 等待页面返回；最终准备失败走 Future error；splash 返回取消得到 null；原地重试不更换结果 Future。
 - 共享组件默认绑定提供方 App，不因嵌入使用方页面而改变默认路由、资源和业务状态归属。
 - 包准备与启动 UI 对业务封装，宿主定制名称为 splashWidgetBuilder。
-- [mini_app_mvp_app.dart](../examples/mini_app_host/lib/mini_app_mvp_app.dart) 中通用的宿主接入、DDM 加载、页面准备/导航和运行清理实现已下沉到 SDK 内部；demo 只保留宿主配置、演示 UI 与测试编排，不要求接入者复制这些实现。迁移职责记录见第 5.3 节。
+- [mini_app_mvp_app.dart](../../examples/mini_app_host/lib/mini_app_mvp_app.dart) 中通用的宿主接入、DDM 加载、页面准备/导航和运行清理实现已下沉到 SDK 内部；demo 只保留宿主配置、演示 UI 与测试编排，不要求接入者复制这些实现。迁移职责记录见第 5.3 节。
 - 当前不考虑 reLaunch 的语义或 API，包括“显式跨 App 打开时自动清空目标旧页面栈”。启动 splash 转为目标内容不是业务 reLaunch，仍在范围内。
 - 先完成设计对齐，再写实现或测试代码。
 
@@ -298,7 +298,7 @@ cancel 表示用户撤销仍在准备的打开，完成 null；UI 上的重试/�
 
 ### 5.3 MVP 公共实现下沉 SDK：已确认的职责要求
 
-本节保留迁移前 MVP 的职责划分，当前示例文件为 [mini_app_mvp_app.dart](../examples/mini_app_host/lib/mini_app_mvp_app.dart)。“公共实现”指可供各宿主复用的框架实现，不是只迁移没有下划线的 Dart 类；表中的 Gate 和私有类名是迁移前位置，通用实现现已下沉。
+本节保留迁移前 MVP 的职责划分，当前示例文件为 [mini_app_mvp_app.dart](../../examples/mini_app_host/lib/mini_app_mvp_app.dart)。“公共实现”指可供各宿主复用的框架实现，不是只迁移没有下划线的 Dart 类；表中的 Gate 和私有类名是迁移前位置，通用实现现已下沉。
 
 | 迁移前位置 | SDK 内部负责 | demo 保留 |
 | --- | --- | --- |
@@ -445,4 +445,4 @@ SDK 已采用 Widget / BuildContext 类型，替代早期纯 Dart SDK 返回 Obj
 | B2 | pop 统一返回可操作的 mini-app 页面，到根页委托宿主返回；无目标拒绝；不得越权 pop 使用方页面 | 已确认并迁移，见第 4.3 节 |
 | B3 | 本稿覆盖边界、scope/事件/错误字段、SDK 宿主创建/安装参数与内部依赖布局、splash 参数与重试、组件消费入口及版本锁定、外部 URI 校验和验收要求 | 已确认并迁移，见第 1.3、2、3、4.1、4.4、5、6、7、8 节 |
 
-CLI 命令职责、独立服务端 package、共享分发协议定义和 host API 版本自动写入已按确认方案实施，配置与命令见 [mini_app_tool README](../pkgs/mini_app_tool/README.md)。上传、服务持久化和生产后台继续留待后续设计，不扩展本文 SDK 契约。
+CLI 命令职责、独立服务端 package、共享分发协议定义和 host API 版本自动写入已按确认方案实施，配置与命令见 [mini_app_tool README](../../pkgs/mini_app_tool/README.md)。上传、服务持久化和生产后台继续留待后续设计，不扩展本文 SDK 契约。

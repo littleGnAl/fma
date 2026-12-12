@@ -2,11 +2,11 @@
 
 > 目标：在本项目已经验证的 Flutter Dart Dynamic Modules（DDM）能力上，设计一个可以动态下载、安装、加载、路由和更新的第一方小程序框架。
 >
-> 本文不再重复调研 DDM 本身。DDM 能力边界以本仓库的 [DDM 产物调研](../flutter_ddm_artifacts.md)、[历史 Release 包体测量](ddm-release-size-comparison.md)和[小程序运行时调研](mini-app-runtime-research.md)为前提。原始 DDM 实验工程已移除，调研结论与测量数据保留；当前可运行入口见 [MiniApp 宿主示例](../examples/mini_app_host/README.md)。
+> 本文不再重复调研 DDM 本身。DDM 能力边界以本仓库的 [DDM 产物调研](flutter-ddm-artifacts.md)、[历史 Release 包体测量](ddm-release-size-comparison.md)和[小程序运行时调研](mini-app-runtime-research.md)为前提。原始 DDM 实验工程已移除，调研结论与测量数据保留；当前可运行入口见 [MiniApp 宿主示例](../../examples/mini_app_host/README.md)。
 >
-> 2026-10-28 状态核对：MiniApp 四方法、Navigator、共享组件和公共实现下沉 SDK 已完成此前确认与迁移。公开接入以 [SDK README](../pkgs/mini_app_sdk/README.md)为准；[SDK 契约记录](mini-app-sdk-contract-draft.md)中的 B1/B2/B3 是当时的确认分组，不是本轮待确认项。本期仍不考虑 reLaunch、业务清栈或隐式重建旧栈。
+> 2026-10-28 状态核对：MiniApp 四方法、Navigator、共享组件和公共实现下沉 SDK 已完成此前确认与迁移。公开接入以 [SDK README](../../pkgs/mini_app_sdk/README.md)为准；[SDK 契约记录](mini-app-sdk-contract-draft.md)中的 B1/B2/B3 是当时的确认分组，不是本轮待确认项。本期仍不考虑 reLaunch、业务清栈或隐式重建旧栈。
 >
-> CLI 职责、host API 版本自动写入和 `pkgs/mini_app_server/` 拆分已按确认方案实施，现行配置与命令见 [构建工具文档](../pkgs/mini_app_tool/README.md)。本文的 Build Kit、UpdateManager、分包和资源扩展属于后续方向，不是本轮实现要求。
+> CLI 职责、host API 版本自动写入和 `pkgs/mini_app_server/` 拆分已按确认方案实施，现行配置与命令见 [构建工具文档](../../pkgs/mini_app_tool/README.md)。本文的 Build Kit、UpdateManager、分包和资源扩展属于后续方向，不是本轮实现要求。
 
 ## 1. 结论
 
@@ -113,7 +113,7 @@ SDK 同时封装默认宿主装配：普通宿主提供配置、安装 SDK 宿�
 
 ### 4.2 建议的代码布局
 
-2026-11-17 目录状态：公共基础能力统一放在 `pkgs/`，按 SDK、公共协议、构建工具和后台服务划分 package；各包不依赖 `examples/`。`examples/` 保留业务页面、业务 UI 导出、接入配置、发布演示和集成验收编排。SDK 的公开 interface 小而稳定，内部承载通用运行实现；Material 白名单由示例作为业务 UI 定义维护。目录与运行入口见[根 README](../README.md#目录)。
+2026-11-17 目录状态：公共基础能力统一放在 `pkgs/`，按 SDK、公共协议、构建工具和后台服务划分 package；各包不依赖 `examples/`。`examples/` 保留业务页面、业务 UI 导出、接入配置、发布演示和集成验收编排。SDK 的公开 interface 小而稳定，内部承载通用运行实现；Material 白名单由示例作为业务 UI 定义维护。目录与运行入口见[根 README](../../README.zh-CN.md#目录)。
 
 ```text
 pkgs/
@@ -219,7 +219,7 @@ bytecode 不是完整的小程序包。外层容器负责资源、元数据和�
 
 ### 6.1 后续方向：Host Build Kit
 
-当前 MVP 通过显式的 `--host`、`--module` 读取工程，自动执行 `pub get`，再生成宿主 `host.dill` 和模块 bytecode。当前不要求创建或下载 Build Kit；输入、配置和产物以 [mini_app_tool](../pkgs/mini_app_tool/README.md) 为准。
+当前 MVP 通过显式的 `--host`、`--module` 读取工程，自动执行 `pub get`，再生成宿主 `host.dill` 和模块 bytecode。当前不要求创建或下载 Build Kit；输入、配置和产物以 [mini_app_tool](../../pkgs/mini_app_tool/README.md) 为准。
 
 未来若需要脱离宿主源码独立分发构建环境，可以保存供后续小程序编译使用的 Build Kit。以下是规划示意，尚未实现：
 
@@ -892,7 +892,7 @@ app.close
 ## 20. MVP 实现状态
 
 本仓库已经按第 17 节完成 iOS Simulator 纵向切片，入口见
-[宿主示例 README](../examples/mini_app_host/README.md)。一条命令可以执行全部验收：
+[宿主示例 README](../../examples/mini_app_host/README.md)。一条命令可以执行全部验收：
 
 ```bash
 ./examples/mini_app_host/tool/test_mini_app_mvp.sh

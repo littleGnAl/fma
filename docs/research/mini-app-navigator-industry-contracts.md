@@ -7,7 +7,7 @@
 >
 > 资料只说明公开契约，不推断厂商内部类名、线程、下载任务或原生路由实现。本次不重新调查 DDM 能力，不修改 SDK；第 6、8 节保留行业事实与本项目映射的设计记录，所对应 SDK 契约已确认并迁移。
 >
-> 2026-09-16：本期排除 reLaunch 及隐式清栈。厂商资料中的相关行为保留为事实，但第 8 节此前建议的“显式跨 App 打开时重建入口栈”已撤回。现行 SDK 接入与范围见 [SDK README](../pkgs/mini_app_sdk/README.md)，设计记录见 [SDK 契约草案](mini-app-sdk-contract-draft.md)；当前工具与独立服务端的实现和命令见 [mini_app_tool README](../pkgs/mini_app_tool/README.md)。
+> 2026-09-16：本期排除 reLaunch 及隐式清栈。厂商资料中的相关行为保留为事实，但第 8 节此前建议的“显式跨 App 打开时重建入口栈”已撤回。现行 SDK 接入与范围见 [SDK README](../../pkgs/mini_app_sdk/README.md)，设计记录见 [SDK 契约草案](mini-app-sdk-contract-draft.md)；当前工具与独立服务端的实现和命令见 [mini_app_tool README](../../pkgs/mini_app_tool/README.md)。
 
 ## 结论先行
 

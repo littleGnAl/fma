@@ -5,7 +5,7 @@
 >
 > 厂商官方资料的逐项证据、历史资料时效说明和事实/推断边界，见[官方资料证据附录](./mini-app-runtime-official-sources.md)。
 
-> 文档状态（2026-10-28）：本文保留 2026-08-26 的行业调研及当时仓库实验快照，第 10 节的能力缺口和后续建议不代表当前实现。现有 SDK 已支持独立下载、校验和缓存 `.fma`，示例宿主不内置这些动态包；当前能力与运行入口见 [SDK README](../pkgs/mini_app_sdk/README.md)、[构建工具文档](../pkgs/mini_app_tool/README.md)和 [根 README](../README.md)。
+> 文档状态（2026-10-28）：本文保留 2026-08-26 的行业调研及当时仓库实验快照，第 10 节的能力缺口和后续建议不代表当前实现。现有 SDK 已支持独立下载、校验和缓存 `.fma`，示例宿主不内置这些动态包；当前能力与运行入口见 [SDK README](../../pkgs/mini_app_sdk/README.md)、[构建工具文档](../../pkgs/mini_app_tool/README.md)和 [根 README](../../README.md)。
 
 ## 1. 结论先行
 
