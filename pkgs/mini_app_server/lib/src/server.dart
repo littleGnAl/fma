@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,7 +33,7 @@ Future<void> serveRepository(
       .toSet();
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   log.writeln('READY http://127.0.0.1:${server.port}/');
-  await for (final request in server) {
+  Future<void> handleRequest(HttpRequest request) async {
     try {
       final segments = request.uri.pathSegments;
       if (request.method == 'GET' && request.uri.path == '/health') {
@@ -99,6 +100,18 @@ Future<void> serveRepository(
     } finally {
       await request.response.close();
     }
+  }
+
+  // A slow upload or package download must not stall other clients. Each
+  // publication changes the in-memory selection synchronously after the body
+  // has been received.
+  await for (final request in server) {
+    unawaited(
+      handleRequest(request).catchError((Object error) {
+        // A disconnected client may also prevent writing or closing a response.
+        log.writeln('Response failed: $error');
+      }),
+    );
   }
 }
 

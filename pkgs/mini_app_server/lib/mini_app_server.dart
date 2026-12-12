@@ -36,9 +36,17 @@ Future<int> runMiniAppServer(
   final out = output ?? stdout;
   final err = errors ?? stderr;
   final parser = ArgParser()
-    ..addOption('repository')
-    ..addOption('port', defaultsTo: '8088')
-    ..addFlag('help', abbr: 'h', negatable: false);
+    ..addOption(
+      'repository',
+      valueHelp: 'dir',
+      help: 'Repository containing releases/ and packages/ (required).',
+    )
+    ..addOption(
+      'port',
+      defaultsTo: '8088',
+      help: 'IPv4 loopback port. Use 0 for an available port.',
+    )
+    ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.');
   try {
     final options = parser.parse(arguments);
     if (options.flag('help')) {

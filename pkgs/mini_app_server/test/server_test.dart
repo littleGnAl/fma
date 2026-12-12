@@ -194,6 +194,39 @@ void main() {
     },
   );
 
+  test('a pending publish request does not block other clients', () async {
+    _writeRepository(repository);
+    final server = await _startServer(repository);
+    addTearDown(() => _stopServer(server.process));
+
+    final publish = await client.postUrl(
+      server.baseUri.resolve('_admin/forecast/active?version=1.0.0'),
+    );
+    publish.contentLength = 2;
+    publish.bufferOutput = false;
+    publish.add([1]);
+    await publish.flush();
+    try {
+      final health = await _request(
+        client,
+        server.baseUri,
+        'health',
+      ).timeout(const Duration(seconds: 3));
+      expect(health.status, HttpStatus.ok);
+      final pending = await _request(
+        client,
+        server.baseUri,
+        'releases/forecast.json',
+      );
+      expect(pending.status, HttpStatus.notFound);
+    } finally {
+      publish.add([2]);
+      final response = await publish.close();
+      await response.drain<void>();
+      expect(response.statusCode, HttpStatus.ok);
+    }
+  });
+
   test('publication is independent for each imported App', () async {
     _writeRepository(repository);
     _writeRepository(repository, appId: 'maps');
