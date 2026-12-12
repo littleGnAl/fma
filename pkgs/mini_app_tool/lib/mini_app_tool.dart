@@ -6,8 +6,9 @@ import 'package:path/path.dart' as p;
 
 import 'src/build.dart';
 import 'src/project.dart';
+import 'src/toolchain.dart';
 
-export 'src/build.dart' show CommandRunner;
+export 'src/toolchain.dart' show CommandRunner;
 
 /// Builds MiniApps, or prints usage or a dry-run plan.
 ///
@@ -43,15 +44,49 @@ Future<int> runMiniAppTool(
   final err = errors ?? stderr;
   final env = environment ?? Platform.environment;
   final parser = ArgParser()
-    ..addOption('host')
-    ..addMultiOption('module', splitCommas: false)
-    ..addOption('mode', defaultsTo: 'debug', allowed: ['debug', 'release'])
-    ..addOption('flutter-root')
-    ..addOption('output')
-    ..addOption('entrypoint')
-    ..addOption('interface')
-    ..addFlag('dry-run', negatable: false)
-    ..addFlag('help', abbr: 'h', negatable: false);
+    ..addOption(
+      'host',
+      valueHelp: 'dir',
+      help: 'Host project directory (required).',
+    )
+    ..addMultiOption(
+      'module',
+      valueHelp: 'dir',
+      splitCommas: false,
+      help: 'Module project directory. Pass once per module (at least one).',
+    )
+    ..addOption(
+      'mode',
+      defaultsTo: 'debug',
+      allowed: ['debug', 'release'],
+      help: 'Select the matching iOS DDM engine.',
+    )
+    ..addOption(
+      'flutter-root',
+      valueHelp: 'dir',
+      help: 'Pinned SDK directory. Overrides FLUTTER_ROOT.',
+    )
+    ..addOption(
+      'output',
+      valueHelp: 'dir',
+      help: 'Output below the host build/ directory. Defaults to build/mini_apps/<mode>.',
+    )
+    ..addOption(
+      'entrypoint',
+      valueHelp: 'file',
+      help: 'Override the host entry point, relative to the host.',
+    )
+    ..addOption(
+      'interface',
+      valueHelp: 'file',
+      help: 'Override the dynamic interface, relative to the host.',
+    )
+    ..addFlag(
+      'dry-run',
+      negatable: false,
+      help: 'Print the JSON plan without resolving dependencies or compiling.',
+    )
+    ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.');
   try {
     final options = parser.parse(arguments);
     if (options.flag('help') || options.rest.isEmpty) {

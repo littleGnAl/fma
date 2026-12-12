@@ -209,10 +209,7 @@ void main() {
     () async {
       workspace.addModule('weather');
       await workspace.usePinnedToolchain();
-      final repository = Directory(
-        Directory(p.join(workspace.root.path, 'flutter'))
-            .resolveSymbolicLinksSync(),
-      ).parent;
+      final repository = await _repositoryRoot();
       for (final project in ['host', 'modules/weather']) {
         workspace.editPubspec(project, (pubspec) {
           pubspec['dependencies'] = {
@@ -703,7 +700,6 @@ void main() {
             arguments,
             environment: {
               'FLUTTER_ROOT': p.join(workspace.root.path, 'flutter'),
-              'PUB_HOSTED_URL': 'https://pub.flutter-io.cn',
             },
           );
         },
@@ -724,6 +720,40 @@ void main() {
       expect(inventory.readAsStringSync(), original);
     },
     timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'dry-run rejects a linked ownership marker without writing files',
+    () async {
+      workspace.addModule('weather');
+      workspace.write('host/build/custom/keep.txt', 'user-owned');
+      workspace.write(
+        'marker.json',
+        jsonEncode({'schemaVersion': 2, 'generator': 'mini_app_tool'}),
+      );
+      Link(workspace.file('host/build/custom/build.json').path)
+          .createSync(workspace.file('marker.json').path);
+
+      final result = await workspace.run([
+        'build',
+        '--host',
+        'host',
+        '--output',
+        'build/custom',
+        '--dry-run',
+      ]);
+
+      expect(result.code, 1);
+      expect(result.errors, contains('build.json'));
+      expect(
+        workspace.file('host/build/custom/keep.txt').readAsStringSync(),
+        'user-owned',
+      );
+      expect(
+        workspace.file('host/.dart_tool/package_config.json').existsSync(),
+        isFalse,
+      );
+    },
   );
 
   test('build refuses to replace a directory not owned by the tool', () async {
@@ -900,6 +930,13 @@ List<String> _packages(String inventory) =>
         .map((module) => (module as Map)['package'] as String)
         .toList();
 
+Future<Directory> _repositoryRoot() async {
+  final library = await Isolate.resolvePackageUri(
+    Uri.parse('package:mini_app_tool/mini_app_tool.dart'),
+  );
+  return File.fromUri(library!).parent.parent.parent.parent;
+}
+
 class _Projects {
   _Projects() : root = Directory.systemTemp.createTempSync('mini-app-cli,') {
     write(
@@ -985,12 +1022,11 @@ class _Projects {
   // Exercise the real compiler through the public command. No SDK source or
   // Engine cache is changed; this fixture only links the existing pinned inputs.
   Future<void> usePinnedToolchain() async {
-    final library = await Isolate.resolvePackageUri(
-      Uri.parse('package:mini_app_tool/mini_app_tool.dart'),
-    );
-    final repository = File.fromUri(library!).parent.parent.parent.parent;
-    Link(p.join(root.path, 'flutter'))
-        .createSync(p.join(repository.path, 'flutter'));
+    final repository = await _repositoryRoot();
+    final flutterRoot =
+        Platform.environment['FLUTTER_ROOT'] ??
+        p.join(repository.path, 'flutter');
+    Link(p.join(root.path, 'flutter')).createSync(p.absolute(flutterRoot));
     File(p.join(repository.path, '.flutter-source-revision'))
         .copySync(p.join(root.path, '.flutter-source-revision'));
   }
