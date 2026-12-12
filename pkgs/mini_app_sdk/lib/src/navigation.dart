@@ -590,6 +590,7 @@ final class _OpenRequest<T extends Object?> extends ChangeNotifier
       return;
     }
     scheduleMicrotask(() {
+      if (!host.mounted) return;
       final navigator = host.widget.navigatorKey.currentState;
       if (route.isActive && navigator != null && navigator.mounted)
         navigator.removeRoute(route);

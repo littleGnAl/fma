@@ -377,6 +377,29 @@ void main() {
     await closeHost(tester, manager);
   });
 
+  testWidgets('disposing the host during download cancels the pending splash', (
+    tester,
+  ) async {
+    final fixture = PackageFixture();
+    final download = Completer<void>();
+    fixture.transport.beforeDownload = () => download.future;
+    final loader = TestDdmRuntime()
+      ..entrypoint = (MiniAppScope scope) => TestApp(scope);
+    final manager = fixture.manager(loader);
+    final navigator = await pumpHost(tester, manager);
+    final result = navigator.push('/home', appId: 'hello');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Opening hello'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(await result, isNull);
+    download.complete();
+    await manager.close();
+    await tester.pumpAndSettle();
+    expect(fixture.catalog.promoted, isEmpty);
+  });
+
   testWidgets('cancelled preparation never pushes its late page', (
     tester,
   ) async {

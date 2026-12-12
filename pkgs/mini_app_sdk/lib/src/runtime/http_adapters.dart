@@ -143,12 +143,12 @@ Future<Uint8List> _httpGet(
     final request = await client.getUrl(uri).timeout(timeout);
     request.headers.set(HttpHeaders.acceptHeader, accept);
     final response = await request.close().timeout(timeout);
+    // This client is closed in finally. Draining a rejected response could
+    // turn a known status or size violation into an unrelated timeout.
     if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>().timeout(timeout);
       throw _HttpStatusException(response.statusCode, uri);
     }
     if (response.contentLength > maximumBytes) {
-      await response.drain<void>().timeout(timeout);
       throw HttpException('Response exceeds $maximumBytes bytes.', uri: uri);
     }
     final builder = BytesBuilder(copy: false);

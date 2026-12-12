@@ -312,6 +312,37 @@ void main() {
     expect(loader.loads, 0);
     await manager.close();
   });
+
+  test('prefetch rejects a signed package for a different release before installation', () async {
+    final fixture = PackageFixture();
+    final loader = TestDdmRuntime();
+    final manager = fixture.manager(loader);
+    addTearDown(manager.close);
+    final original = fixture.release;
+    final mismatch = MiniAppRelease(
+      appId: original.appId,
+      version: '2.0.0',
+      buildId: original.buildId,
+      runtimeId: original.runtimeId,
+      packageUri: original.packageUri,
+      packageSha256: original.packageSha256,
+      packageSize: original.packageSize,
+    );
+    fixture.catalog.releases[original.appId] = mismatch;
+
+    await expectLater(
+      manager.prefetch(original.appId),
+      throwsA(
+        isA<MiniAppException>().having(
+          (error) => error.code,
+          'code',
+          MiniAppErrorCode.integrityFailed,
+        ),
+      ),
+    );
+    expect(await fixture.store.read(mismatch.cacheKey), isNull);
+    expect(loader.loads, 0);
+  });
 }
 
 class FailingCleanupApp extends TestApp {

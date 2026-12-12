@@ -1,3 +1,9 @@
+/// Host installation, release selection, package storage and DDM adapters.
+///
+/// Install [MiniAppHost] above the host Navigator. Mini-app business code
+/// should use `package:mini_app_sdk/mini_app_sdk.dart`.
+library;
+
 export 'src/runtime/http_adapters.dart';
 export 'src/runtime/errors.dart';
 export 'src/runtime/location.dart';

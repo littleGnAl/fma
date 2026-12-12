@@ -15,6 +15,7 @@ import 'runtime/preparation.dart';
 import 'runtime/release.dart';
 import 'runtime/release_cache.dart';
 import 'runtime/release_store_io.dart';
+import 'runtime/route.dart';
 
 part 'app.dart';
 part 'manager.dart';

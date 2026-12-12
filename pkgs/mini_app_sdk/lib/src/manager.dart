@@ -228,16 +228,12 @@ final class MiniAppManager {
     void Function(MiniAppPreparationStage) onStage,
   ) async {
     final package = await packageManager.prepare(release, onStage: onStage);
-    final manifest = package.manifest;
-    if (manifest.appId != release.appId ||
-        manifest.version != release.version ||
-        manifest.buildId != release.buildId ||
-        manifest.runtimeId != runtimeId ||
-        manifest.modules.length != 1 ||
-        !manifest.modules.containsKey('main')) {
+    // The archive format allows multiple modules. This loader runs one entry.
+    final modules = package.manifest.modules;
+    if (modules.length != 1 || !modules.containsKey('main')) {
       throw const MiniAppException(
         code: MiniAppErrorCode.integrityFailed,
-        message: 'Signed package does not match the release.',
+        message: 'The SDK requires exactly one module named main.',
       );
     }
     onStage(MiniAppPreparationStage.loading);

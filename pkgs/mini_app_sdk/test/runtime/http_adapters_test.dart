@@ -7,6 +7,55 @@ import 'package:mini_app_sdk/mini_app_host.dart';
 import 'package:test/test.dart';
 
 void main() {
+  for (final status in [HttpStatus.ok, HttpStatus.notFound]) {
+    test(
+      'reports rejected HTTP $status headers without waiting for the body',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((request) async {
+          // Deliberately leave the body unfinished after sending the headers.
+          request.response
+            ..statusCode = status
+            ..contentLength = 100
+            ..add([1]);
+          await request.response.flush();
+        });
+        final base = Uri.parse('http://127.0.0.1:${server.port}/');
+        const timeout = Duration(seconds: 2);
+        if (status == HttpStatus.notFound) {
+          await expectLater(
+            HttpMiniAppReleaseCatalog(
+              base,
+              timeout: timeout,
+            ).resolve('hello', 'runtime'),
+            throwsA(
+              isA<MiniAppException>().having(
+                (error) => error.code,
+                'code',
+                MiniAppErrorCode.releaseNotFound,
+              ),
+            ),
+          );
+        } else {
+          await expectLater(
+            HttpMiniAppArtifactTransport(
+              maximumPackageBytes: 4,
+              timeout: timeout,
+            ).download(base),
+            throwsA(
+              isA<HttpException>().having(
+                (error) => error.message,
+                'message',
+                contains('exceeds'),
+              ),
+            ),
+          );
+        }
+      },
+    );
+  }
+
   test('HTTP catalog and transport resolve the active package', () async {
     final packageBytes = Uint8List.fromList(<int>[1, 3, 3, 7]);
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

@@ -227,15 +227,7 @@ final class _PageContext implements MiniPageContext {
 }
 
 void _validateRoute(String route) {
-  if (!route.startsWith('/') ||
-      route.contains('?') ||
-      route.contains('#') ||
-      route.contains('\\') ||
-      (route != '/' &&
-          route
-              .substring(1)
-              .split('/')
-              .any((s) => s.isEmpty || s == '.' || s == '..'))) {
+  if (!isValidRoute(route)) {
     throw const MiniAppException(
       code: MiniAppErrorCode.invalidRoute,
       message: 'Expected an absolute App route.',

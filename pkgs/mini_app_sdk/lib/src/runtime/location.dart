@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'errors.dart';
+import 'route.dart';
 
 /// A parsed `miniapp://appId/path?key=value` navigation target.
 ///
@@ -16,15 +17,33 @@ final class MiniAppLocation {
   ///
   /// Requires the `miniapp` scheme, a nonempty host, and a route beginning with
   /// `/`. Credentials, ports, fragments, duplicate query keys, empty path
-  /// segments, and `.` or `..` path segments are rejected. `/` is valid.
+  /// segments, dot segments, backslashes, and encoded path separators are
+  /// rejected. A single slash is a valid root route.
   /// URI parsing and decoding follow Dart's [Uri] behavior.
   ///
   /// Throws [MiniAppException] with [MiniAppErrorCode.invalidArguments] when
   /// [value] is malformed or does not meet these requirements.
   factory MiniAppLocation.parse(String value) {
-    final Uri uri;
     try {
-      uri = Uri.parse(value);
+      final uri = Uri.parse(value);
+      if (uri.scheme != 'miniapp' ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasPort ||
+          _unsafeTarget.hasMatch(value.split('?').first) ||
+          !isValidRoute(uri.path) ||
+          uri.hasFragment ||
+          uri.queryParametersAll.values.any((values) => values.length != 1)) {
+        throw const MiniAppException(
+          code: MiniAppErrorCode.invalidArguments,
+          message: 'Invalid mini-app location or duplicate query parameter.',
+        );
+      }
+      return MiniAppLocation._(
+        appId: uri.host,
+        path: uri.path,
+        query: uri.queryParameters,
+      );
     } on FormatException catch (error) {
       throw MiniAppException(
         code: MiniAppErrorCode.invalidArguments,
@@ -32,23 +51,6 @@ final class MiniAppLocation {
         cause: error,
       );
     }
-    if (uri.scheme != 'miniapp' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasPort ||
-        !_isValidRoute(uri.path) ||
-        uri.hasFragment ||
-        uri.queryParametersAll.values.any((values) => values.length != 1)) {
-      throw const MiniAppException(
-        code: MiniAppErrorCode.invalidArguments,
-        message: 'Invalid mini-app location or duplicate query parameter.',
-      );
-    }
-    return MiniAppLocation._(
-      appId: uri.host,
-      path: uri.path,
-      query: uri.queryParameters,
-    );
   }
 
   /// The App identifier from the parsed URI host.
@@ -61,14 +63,9 @@ final class MiniAppLocation {
   final Map<String, String> query;
 }
 
-bool _isValidRoute(String path) {
-  if (path == '/') return true;
-  if (!path.startsWith('/') || path.contains('\\')) {
-    return false;
-  }
-  final segments = path.substring(1).split('/');
-  return segments.isNotEmpty &&
-      !segments.any(
-        (segment) => segment.isEmpty || segment == '.' || segment == '..',
-      );
-}
+// Uri.parse normalizes dot segments and backslashes before exposing uri.path.
+// Inspect the original target as well, leaving encoded query values alone.
+final _unsafeTarget = RegExp(
+  r'\\|%2f|%5c|/(?:\.|%2e){1,2}(?:/|$)',
+  caseSensitive: false,
+);
