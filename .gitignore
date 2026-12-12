@@ -1,5 +1,6 @@
 # Local Flutter checkout and pinned engine downloads
 /flutter/
+/.fma-setup.*/
 /flutter-ca65e673.zip
 /ios-ddm-artifacts.zip
 /ios-release-ddm-artifacts.zip
