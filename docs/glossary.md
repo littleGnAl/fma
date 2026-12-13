@@ -1,37 +1,15 @@
-# Flutter 小程序术语表
+# Flutter MiniApp glossary
 
-可独立发布、由宿主打开的第一方小程序。以下术语区分应用身份、一次实际运行、页面与共享组件。
+A host can open multiple versions of a first-party mini-app over time.
+These terms distinguish its identity from the objects created as it runs.
 
-## 小程序
-
-具有稳定身份、可发布多个版本的应用。其身份不随某次打开或关闭而改变。
-
-## App
-
-一次小程序运行中的应用对象，承载该次运行的共享业务状态与应用生命周期，可提供页面和共享组件。
-
-讨论业务 App 时统一使用 App，避免与代码模块混淆。
-
-## 会话（Session）
-
-宿主对一次小程序运行的管理范围，关联 App、运行版本、页面、共享组件及其资源。它与 App 的业务状态角色不同。
-
-## 页面实例（Page）
-
-一次实际创建的页面及其状态。同一路由可以对应多个页面实例。
-
-## 共享组件（Shared Component）
-
-小程序对外提供、可嵌入使用方界面的 UI 能力，不要求成为独立页面。同一个组件出口可以有多个独立挂载实例。
-
-## 提供方（Provider）
-
-向使用方提供共享组件的小程序，其身份不因组件被嵌入别的小程序而改变。
-
-## 使用方（Consumer）
-
-在自身界面中使用另一小程序所提供共享组件的一方。
-
-## 代码模块（Module）
-
-可装载的一组小程序代码，是应用的组成部分。一个分包或代码模块不天然对应一个独立 App。
+| Term | Meaning |
+| --- | --- |
+| Mini-app | An independently published application with a stable ID across versions and launches. |
+| App | The business object created for one run. It owns shared application state, handles lifecycle events and supplies factories for pages and components. Use `App` for this object to distinguish it from a module. |
+| Session | The host's management context for one run. It ties the App to a selected version, pages, components and resources. |
+| Page | One instance of a page and its state. Several instances can share a route. |
+| Shared component | UI that another app can embed in its own widget tree. Each mount has independent widget state and can render without a separate page. |
+| Provider | The mini-app exporting a component. Its identity stays the same wherever the component is mounted. |
+| Consumer | The app embedding another mini-app's component. |
+| Module | A loadable unit of code. An app can consist of several modules or subpackages. Each unit can have a different lifetime from the App object. |

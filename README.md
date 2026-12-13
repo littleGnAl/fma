@@ -1,6 +1,6 @@
 # Flutter MiniApp (FMA)
 
-[简体中文](README.zh-CN.md) · [SDK guide](pkgs/mini_app_sdk/README.md) · [Examples](examples/README.md) · [Contributing](CONTRIBUTING.md)
+[SDK guide](pkgs/mini_app_sdk/README.md) · [Examples](examples/README.md) · [Contributing](CONTRIBUTING.md)
 
 Flutter MiniApp lets a Flutter host open independently versioned pages and
 embed components from another first-party app. It uses Dart Dynamic Modules
@@ -55,7 +55,7 @@ covers device selection, publishing and rollback.
 The JSON plan lists the selected modules, output directory and dependency
 commands. To compile, set `MINI_APP_DEV_SIGNING_KEY` and remove `--dry-run`.
 By default the tool writes to `<host>/build/mini_apps/debug/`. The development
-server starts with no published versions. [Build and publish the examples](examples/mini_app_host/README.md#分步构建与启动服务)
+server starts with no published versions. [Build and publish the examples](examples/mini_app_host/README.md#build-and-publish-manually)
 to make them available to new sessions.
 
 ## How it works

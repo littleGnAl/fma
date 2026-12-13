@@ -1,10 +1,13 @@
 # mini_app_server
 
-独立的纯 Dart 开发服务，负责包下载、版本发布查询和发布/回退。与 CLI、SDK 通过 `mini_app_protocol` 的包及元数据协议对接，不依赖它们的实现。
+This local Dart service publishes versions, handles rollbacks and serves
+package downloads. It shares [protocol definitions](../mini_app_protocol/README.md)
+with the CLI and SDK and can run independently of both.
 
-## 启动
+## Start the server
 
-在仓库根目录准备依赖和构建包后运行：
+After [building the examples](../../examples/mini_app_host/README.md#build-and-publish-manually),
+run this command from the repository root.
 
 ```bash
 ./flutter/bin/cache/dart-sdk/bin/dart run pkgs/mini_app_server/bin/mini_app_server.dart \
@@ -12,25 +15,40 @@
   --port 8088
 ```
 
-`--repository` 必填，可使用绝对路径或相对当前目录的路径。服务从该目录的 `releases/*.versions.json` 导入所有 App 的包清单，并从 `packages/` 提供被清单引用的包；不读取 `build.json`，也不调用编译器。此目录导入方式用于当前本地示例。
+- `--repository` is required. Use an absolute path or one relative to the
+  working directory. The service reads `releases/*.versions.json` at startup
+  and serves the referenced files under `packages/`. It needs neither
+  `build.json` nor a compiler.
+- `--port` defaults to `8088`. Use `0` to request a free port. The server binds
+  to IPv4 loopback and prints `READY http://127.0.0.1:<port>/` when ready.
+- `--help` lists the available options.
 
-`--port` 默认 `8088`，`0` 可用于分配临时端口。服务只监听 IPv4 loopback，启动后输出 `READY http://127.0.0.1:<port>/`。`--help` 显示选项。
+## HTTP API
 
-## HTTP 接口
+| Request | Result |
+| --- | --- |
+| `GET /health` | Readiness check. |
+| `GET /releases/<appId>.json` | Schema 1 release metadata with `Cache-Control: no-store`. Unknown or unpublished apps return 404. |
+| `GET /packages/<name>` | A cataloged file with immutable caching. Unlisted files and paths resolving outside the repository return 404. |
+| `POST /_admin/<appId>/active?version=<version>` | Selects an existing version. Unknown apps return 404 and unknown versions return 400. Failed requests leave the current selection intact. |
 
-- `GET /health`：就绪检查。
-- `GET /releases/<appId>.json`：返回 schema 1 的当前发布元数据，响应禁止缓存；未知或未发布的 App 返回 404。
-- `GET /packages/<name>`：提供版本清单引用的包，响应允许 immutable 缓存；其他路径或指向仓库外的文件返回 404。
-- `POST /_admin/<appId>/active?version=<version>`：发布或切换已有版本；未知 App 返回 404，未知版本返回 400，失败不修改发布状态。
+Publish Example A from a second terminal.
 
 ```bash
 curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_a/active?version=1.0.0'
 ```
 
-所有 App 启动时均未发布。每个 App 的发布状态独立且只保存在内存，服务重启后需重新发布；旧清单中的 `initialActiveVersion` 不生效。发布不会改变已经存活的客户端会话。
+The service starts with every app unpublished and keeps a separate selection
+for each app in memory. Republish after every restart. The legacy catalog
+field `initialActiveVersion` has no effect. Live clients keep their session
+versions.
 
-该服务延续当前 MVP 的开发接口，不包含上传、持久化或生产后台能力。示例运行与在线/离线验收见 [宿主示例](../../examples/mini_app_host/README.md)。
+Use this service for development only. It has no upload endpoint, persistent
+state or production administration features. See the [example host](../../examples/mini_app_host/README.md)
+for online and offline checks.
 
-## 验证
+## Tests
 
-在本 package 目录使用仓库固定 Dart 执行 `dart test`，或在根目录运行 `./tool/test.sh`。服务测试通过独立命令入口和 HTTP 接口验证发布、回退、重启、下载与路径限制。
+Run `dart test` here with the pinned Dart SDK or `./tool/test.sh` from the
+repository root. Tests exercise the command and HTTP API, including publication,
+rollback, restarts, concurrent requests, downloads and path restrictions.

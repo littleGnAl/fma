@@ -1,76 +1,95 @@
-# MiniApp Example
+# MiniApp example host
 
-一个接入真实 Flutter DDM SDK 的功能示例。启动后自动准备 Example A（`example_a`）并进入首页，页面内容来自服务端下载的 `.fma`。首页直接展示详情返回、跨 App 选择颜色和 Example B（`example_b`）提供的共享计数组件。宿主不静态依赖业务 App，也不内置它们的 bytecode 或 `.fma`。
+This iOS host opens Example A (`example_a`) from a downloaded `.fma` package.
+Its home page includes a counter provided by Example B (`example_b`) and links
+to the detail editor and color picker. Neither app is a static host dependency.
+The installed host contains no mini-app bytecode or `.fma` archives.
 
-## 启动
+## Start the demo
 
-需要 macOS、Xcode / iOS Simulator 和仓库的固定 DDM 工具链，环境准备见 [根 README](../../README.zh-CN.md#快速开始)。在仓库根目录运行：
+Follow the [quick start](../../README.md#quick-start) on macOS with Xcode and
+an installed iOS Simulator. From the repository root, run the demo script.
 
 ```bash
 ./examples/mini_app_host/tool/run_demo.sh
 ```
 
-脚本构建 Example A v1/v2 和 Example B，启动独立开发服务，发布 Example A v1 与 Example B，再构建、安装并打开宿主。未指定模拟器时优先选择已启动设备，否则选择可用设备。终端会输出 Simulator ID；保持终端运行以提供真实下载服务。
+The script builds Example A v1 and v2 and Example B, starts a local server,
+publishes A v1 and B, then builds, installs and launches the host. It prefers
+a booted simulator and otherwise starts an available one. Keep the terminal
+open for downloads. Note the printed simulator ID.
 
-可以指定模拟器和服务端口：
+To select a device and port explicitly, replace `YOUR_UDID` with a device ID
+from `xcrun simctl list devices available`.
 
 ```bash
-SIMULATOR_ID=<simulator-udid> MINI_APP_DEMO_PORT=8088 \
+SIMULATOR_ID=YOUR_UDID MINI_APP_DEMO_PORT=8088 \
   ./examples/mini_app_host/tool/run_demo.sh
 ```
 
-端口被占用时脚本报错，不会接管或终止已有服务。按 Ctrl-C 只停止本次启动的服务，保留模拟器中的 App，便于继续离线验证。重新运行脚本会重新发布基线版本。
+An occupied port causes an error and leaves the existing service alone.
+Ctrl-C stops the server this script started and leaves the app installed.
+Running the script again publishes the initial versions.
 
-## 页面与 SDK 能力
+## What to try
 
-| 操作 | 真实行为 |
+| Action | Expected behavior |
 | --- | --- |
-| 启动 App | 宿主通过 `MiniAppNavigator` 打开 Example A；SDK 完成查询版本、下载、校验、缓存、DDM 加载和页面创建，准备期间展示 splash |
-| 打开详情 | Example A 内部导航，传入已有内容；编辑并确认后通过 `pop` 返回字符串，首页显示结果 |
-| 去 Example B 选择颜色 | 指定 `appId: 'example_b'` 打开 Example B，选择颜色后返回首页；取消不会覆盖原结果 |
-| 操作共享组件 | `MiniAppComponent` 加载 Example B 的计数组件，计数由组件自身维护 |
-| 打开 Example B 的组件详情 | 组件通过自身上下文导航到提供方页面，返回后保留组件计数 |
-| 查看详情中的资源 | 从当前动态包的 `MiniAppScope.assets` 读取 `message.txt` |
+| Launch the app | `MiniAppNavigator` opens Example A. The SDK shows a splash while resolving, downloading, verifying, caching and loading the module and preparing the page. |
+| Edit a detail | A passes the current value to a new page. Confirming the edit returns a string with `pop` and updates the home page. |
+| Pick a color | A opens B with `appId: 'example_b'`. Selecting a color returns it to A. Cancelling preserves the previous value. |
+| Increment the counter | `MiniAppComponent` embeds B's counter. Each mounted instance maintains its own count. |
+| Open the counter's detail page | The component navigates in its provider's context. The count survives the return. |
+| Read an asset | The detail page reads `message.txt` from `MiniAppScope.assets` in the active package. |
 
-页面名称统一使用“Example A”“Example B”。版本、会话标识与开发控制不进入功能展示界面。Example A 保留 `example_a` 的 `1.0.0` 和 `2.0.0` 两个动态包，Example B 为 `example_b` 的 `1.0.0`，用来验证实际版本选择和缓存行为。
+The UI uses the names Example A and Example B. Versions, session IDs and
+publication controls stay outside the demo UI. The [Material exports](../mini_app_material/README.md)
+and `dynamic_interface_mini_app.yaml` define which Flutter APIs the modules
+can use. The SDK manages downloads, navigation, lifecycle and references.
 
-业务 UI 位于 `examples/`，Material 开放类型由 [mini_app_material](../mini_app_material/README.md) 定义，`dynamic_interface_mini_app.yaml` 是宿主的开放策略。通用下载、加载、导航、生命周期、缓存和组件引用管理由 SDK 提供。
+## Publish and roll back
 
-## 版本发布与回退
-
-版本发布由独立 server 处理，App 内没有发布按钮、模拟网络状态或模拟重启。启动 `run_demo.sh` 后，在另一终端切换 Example A 的发布版本：
+With the demo running, use a second terminal to publish Example A v2.
+Adjust the port if you set `MINI_APP_DEMO_PORT`. The versions below come
+from the example pubspecs.
 
 ```bash
 curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_a/active?version=2.0.0'
 ```
 
-已运行的页面保持当前会话版本。用脚本输出的 Simulator ID 终止并重新打开真实宿主，新的会话选择当前发布版本：
+Live sessions keep their versions. Shared components also keep the provider
+version pinned to their consumer's scope. Set `SIMULATOR_ID` to the ID
+printed by the script and start a new session to pick up the change.
 
 ```bash
-xcrun simctl terminate <simulator-udid> dev.flutter.ddm.ddmApp
-xcrun simctl launch <simulator-udid> dev.flutter.ddm.ddmApp
+export SIMULATOR_ID=YOUR_UDID
+xcrun simctl terminate "$SIMULATOR_ID" dev.flutter.ddm.ddmApp
+xcrun simctl launch "$SIMULATOR_ID" dev.flutter.ddm.ddmApp
 ```
 
-回退同样由 server 发布 `example_a` 的 `1.0.0`，随后重启宿主：
+To roll back, publish v1 and repeat the two `simctl` commands.
 
 ```bash
 curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_a/active?version=1.0.0'
 ```
 
-端口应与 `MINI_APP_DEMO_PORT` 一致。包版本来自模块 pubspec；以上命令使用仓库当前示例版本。共享组件的提供方版本在使用方作用域内锁定，发布不会替换正在显示的组件。
+## Test an offline restart
 
-## 真实离线验证
+1. While online, wait for A's home page and B's counter. Open the detail
+   editor and color picker to exercise both apps.
+2. Press Ctrl-C in the demo terminal to stop the server.
+3. Terminate and launch the host using the commands above.
+4. Try the pages and component again. The SDK uses the last healthy release
+   records and locally cached packages.
 
-1. 在线启动 App，等待首页及 Example B 的计数组件显示；打开详情和颜色选择页，确认包和页面实际可用。
-2. 在运行 `run_demo.sh` 的终端按 Ctrl-C，停止真实服务。
-3. 使用上面的 `simctl terminate` / `simctl launch` 命令重启真实宿主。
-4. 再次操作页面与组件，验证 SDK 从健康版本记录及本地包缓存打开已体验的小程序。
+An app must have opened successfully before it can be available offline.
+The OS can clear the temporary cache. The UI reflects the SDK's actual
+loading state throughout this test.
 
-没有成功打开过的小程序不保证离线可用。缓存使用应用临时目录，可能被系统清理，不承诺永久离线可用。交互中的加载状态来自 SDK，业务页面没有定时器模拟下载、版本切换或离线恢复。
+## Build and publish manually
 
-## 分步构建与启动服务
-
-`run_demo.sh` 是本示例的编排脚本，构建工具与发布服务仍可独立运行：
+From the repository root, build the three modules and start the
+[server](../../pkgs/mini_app_server/README.md). These steps also run on Linux.
 
 ```bash
 export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
@@ -82,31 +101,48 @@ export MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key
   --repository examples/mini_app_host/build/mini_apps/debug/repository
 ```
 
-另一终端发布两个 App，再构建并启动宿主：
+Publish both apps from another terminal.
 
 ```bash
 curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_a/active?version=1.0.0'
 curl -fsS -X POST 'http://127.0.0.1:8088/_admin/example_b/active?version=1.0.0'
+```
+
+On macOS, build and launch the host using the same development key as the
+packager. Replace `YOUR_UDID` with the simulator ID.
+
+```bash
+MINI_APP_DEV_SIGNING_KEY=local-ddm-mvp-signing-key \
 MINI_APP_BASE_URL=http://127.0.0.1:8088/ \
-SKIP_DDM_BYTECODE_BUILD=true SIMULATOR_ID=<simulator-udid> \
+SKIP_DDM_BYTECODE_BUILD=true SIMULATOR_ID=YOUR_UDID \
   ./examples/mini_app_host/tool/build_ios_simulator.sh
 ```
 
-打包工具与宿主使用相同的开发 key，服务端不需要签名密钥。服务启动时所有 App 都未发布，发布状态只在内存中保存，重启后需重新发布。服务运行期间重新构建会替换产物目录，需重新启动服务并发布。
+The server needs no signing key. It starts with every app unpublished and
+keeps release selections in memory. Rebuilding replaces the output directory.
+Restart the service and republish after rebuilding.
 
-服务接口见 [mini_app_server](../../pkgs/mini_app_server/README.md)。CLI 只负责构建打包，不提供服务或发布命令。只有示例脚本知道 Example A v1/v2 与 Example B 的演示组合。
+## Automated verification
 
-## 自动验收
-
-完整验收包含静态分析、package 测试、真实 DDM 构建及在线/离线模拟器流程，不需要先单独运行 `tool/test.sh`：
+The full test includes static analysis, package tests, DDM compilation and
+online and offline simulator checks.
 
 ```bash
-SIMULATOR_ID=<simulator-udid> \
-  ./examples/mini_app_host/tool/test_mini_app_mvp.sh
+./examples/mini_app_host/tool/test_mini_app_mvp.sh
 ```
 
-脚本在 server 侧依次发布 v1、v2、回退 v1，每次重启同一宿主，最后真正停止服务并再次重启。每阶段验证真实动态页面的详情结果、跨 App 颜色结果、共享组件与提供方导航，以及代码标记和包内资源。会话版本锁定继续由 SDK 测试验证。
+Optionally set `SIMULATOR_ID` to select a device. The script publishes A v1,
+then v2, then v1 again. It restarts the host at each stage and once more
+after stopping the server. Each run checks the detail result, cross-app
+color selection, counter, provider navigation, code markers and packaged
+assets. SDK tests separately verify session version pinning.
 
-自动验收通过 `MINI_APP_AUTORUN_SMOKE` 开启操作驱动，脚本在每次启动前将阶段期望值写入模拟器 App 数据目录的 `tmp/mini_app_smoke.json`；它调用真实 SDK 和页面，宿主不会请求 server 的发布接口。手动启动不启用验收驱动。
+The script sets `MINI_APP_AUTORUN_SMOKE` and writes the expected values for
+each stage to `tmp/mini_app_smoke.json` in the simulator app's data directory.
+The automated driver uses the public SDK and real pages. The script controls
+publication externally. Manual launches leave the driver disabled.
 
-脚本还检查宿主未内置 `.fma`/bytecode、runtimeId 与兼容性描述一致、实际嵌入的 Engine 匹配 DDM 工具链。SDK 接入只使用公开接口，HMAC key 与本地发布端点仅用于开发。
+The test also checks that the host contains no mini-app archives or bytecode,
+that the compatibility descriptor matches `runtimeId` and that the embedded
+engine matches the DDM toolchain. Keep the demo HMAC key and local publication
+endpoints limited to development.
