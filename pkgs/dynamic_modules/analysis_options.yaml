@@ -1,0 +1,3 @@
+analyzer:
+  errors:
+    import_internal_library: ignore

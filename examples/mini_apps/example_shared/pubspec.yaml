@@ -1,0 +1,13 @@
+name: mini_app_example_shared
+description: Shared business UI compiled independently into Example A and Example B packages.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  mini_app_material:
+    path: ../../mini_app_material
+  mini_app_sdk: any

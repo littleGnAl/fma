@@ -1,0 +1,21 @@
+name: mini_app_example_b
+description: Example B mini-app with color selection and a shared counter component.
+publish_to: none
+version: 1.0.0
+
+flutter_mini_app:
+  module:
+    entrypoint: lib/module.dart
+    mini_app:
+      app_id: example_b
+      build_id: demo.1
+      assets:
+        message.txt: assets/message.txt
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  mini_app_example_shared: any

@@ -1,0 +1,24 @@
+# APIs the example host exposes to first-party Flutter mini-apps.
+can-be-used-as-type:
+  - library: 'package:mini_app_material/mini_app_material.dart'
+  - library: 'package:mini_app_sdk/mini_app_sdk.dart'
+  - library: 'dart:typed_data'
+
+callable:
+  - library: 'package:flutter/scheduler.dart'
+    class: 'SchedulerBinding'
+    member: 'addPostFrameCallback'
+  - library: 'dart:async'
+  - library: 'dart:core'
+  - library: 'dart:convert'
+  - library: 'dart:typed_data'
+  - library: 'package:mini_app_material/mini_app_material.dart'
+  - library: 'package:mini_app_sdk/mini_app_sdk.dart'
+
+extendable:
+  - library: 'package:mini_app_material/mini_app_material.dart'
+  - library: 'package:mini_app_sdk/mini_app_sdk.dart'
+
+can-be-overridden:
+  - library: 'package:mini_app_material/mini_app_material.dart'
+  - library: 'package:mini_app_sdk/mini_app_sdk.dart'

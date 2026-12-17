@@ -1,0 +1,21 @@
+name: mini_app_sdk
+description: Stable host contract shared with Flutter DDM mini-app modules.
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  dynamic_modules:
+    path: ../dynamic_modules
+  flutter:
+    sdk: flutter
+  mini_app_protocol: any
+  path: ^1.9.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  test: ^1.26.2

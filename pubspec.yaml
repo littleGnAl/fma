@@ -1,0 +1,24 @@
+name: flutter_mini_app_workspace
+publish_to: none
+
+environment:
+  sdk: '>=3.14.0-143.0.dev <4.0.0'
+
+workspace:
+  - pkgs/mini_app_protocol
+  - pkgs/mini_app_server
+  - pkgs/mini_app_sdk
+  - pkgs/mini_app_tool
+  - examples/mini_app_host
+  - examples/mini_apps/example_shared
+  - examples/mini_apps/example_a_v1
+  - examples/mini_apps/example_a_v2
+  - examples/mini_apps/example_b
+
+dev_dependencies:
+  lints: ^6.1.0
+
+dependency_overrides:
+  # This archive-based Flutter checkout reports 0.0.0-unknown. Use the
+  # flutter_test-requested package without its Flutter-version metadata check.
+  leak_tracker_flutter_testing: 3.0.10

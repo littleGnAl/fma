@@ -1,0 +1,19 @@
+# Local Flutter checkout and pinned engine downloads
+/flutter/
+/.fma-setup.*/
+/flutter-ca65e673.zip
+/ios-ddm-artifacts.zip
+/ios-release-ddm-artifacts.zip
+
+# Dart and Flutter workspace output
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+coverage/
+doc/api/
+
+# Local editor and OS metadata
+.idea/
+*.iml
+.DS_Store
